@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 
 # Initialize list to store energy results
 E_showAll = []
@@ -80,16 +81,37 @@ for enc_type in range(1, 3):
 E_showAll = np.array(E_showAll)
 
 # Plot results
-plt.figure(figsize=(8, 6))
-plt.semilogy(range(1, 9), E_showAll[0:8, 0], label='High Energy Encoder', linewidth=1.5)
-plt.semilogy(range(1, 9), E_showAll[8:16, 0], label='Low Energy Encoder', linewidth=1.5)
-plt.grid(True, which='both')
-plt.xlabel('Number of requests')
-plt.ylabel('Yearly energy consumption')
-plt.legend(loc='upper left')
-plt.xlim([1, 8])
-plt.title('Energy Consumption vs Number of Requests')
-plt.savefig('energy_consumption_plot.png')
+fig = plt.figure(figsize=(8, 6))
+ax = fig.subplots(1)
+
+x_axis = np.logspace(0, 7, num=8)
+
+# Plot the two lines for the high and low energy encoding
+ax.loglog(x_axis, E_showAll[0:8, 0], label='High Energy Encoder', linewidth=1.5)
+ax.loglog(x_axis, E_showAll[8:16, 0], label='Low Energy Encoder', linewidth=1.5)
+
+# Set the grid lines on both axes, but remove the minor
+# grid lines for the x axis
+ax.grid(True, which='both')
+ax.grid(False, which="minor", axis="x")
+
+# Limit the view on the x axis
+ax.set_xlim(10 ** 0, 10 ** 7)
+
+# Format the ticks on both the x and y axis
+ax.yaxis.set_major_formatter(mticker.EngFormatter("Wh"))
+ax.xaxis.set_major_formatter(mticker.EngFormatter(""))
+
+# Set the labels for both axes
+ax.set_xlabel('Number of requests')
+ax.set_ylabel('Yearly energy consumption')
+
+# Set a legend and a title
+ax.legend(loc='upper left')
+ax.set_title('Energy Consumption vs Number of Requests')
+
+# Save the figure to the file system
+fig.savefig('../images/energy_consumption_plot.png')
 
 # Scenario analysis
 perVid_1click_highEnergyEnc = E_showAll[0, 0]
