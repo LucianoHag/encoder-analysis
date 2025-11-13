@@ -1,33 +1,51 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+from enum import IntEnum
 
 NUM_DATAPOINTS = 16
 
+## Enum definitions
+
+class EncoderType(IntEnum):
+    LOW_ENERGY = 0
+    HIGH_ENERGY = 1
+
+class NetworkType(IntEnum):
+    FIXED_NETWORK = 0
+    MOBILE_NETWORK = 1
+
+class UserTerminalType(IntEnum):
+    SMARTPHONE = 0
+    TABLET = 1
+    LAPTOP = 2
+    TV = 3
+    DESKTOP_PC = 4
+
+
 def calculate_datapoints(x_axis):
     # Initialize list to store energy results
-    E_showAll = []
+    E_showAll = [[] for _ in EncoderType]
 
-    # Loop over encoder types (1: high energy, 2: low energy)
-    for enc_type in range(1, 3):
-        for N_D in x_axis:  # i = 0 to 7
+    # Iteration parameters
+    iter_total = len(x_axis) * len(list(EncoderType))
+    iter_nr = 0
+
+    # Loop over encoder types
+    for enc_type in EncoderType:
+        for N_D in x_axis:
             # Video parameters
             t_Rx = 2 * 3600
             t_Tx = 2 * 3600
             t_Tx_Rx = 0
 
-            if enc_type == 1:
-                b_r = 2 * 4 * 4  # Mbps
-                indTransc = 2  # SW
-            else:
-                b_r = 2 * 4 * 10  # Mbps
-                indTransc = 1  # HW
+            b_r = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)
 
             # UT parameters
             N_UT_Rx = np.array([0, 0, 0, 1, 0])
             N_UT_Tx = np.array([0, 0, 0, 0, 1])
             N_UT_Tx_Rx = np.array([0, 0, 0, 0, 0])
-            indNW = 1  # fixed network
+            indNW = NetworkType.FIXED_NETWORK
 
             # VP parameters
             N_servers = 1
@@ -68,19 +86,27 @@ def calculate_datapoints(x_axis):
             E_VP_store = eta_VP * N_VP_store * B_r / 8 * e_VP_store
 
             E_NW_UT = np.sum(N_D * (N_UT_Rx * t_Rx + N_UT_Tx * t_Tx + N_UT_Tx_Rx * t_Tx_Rx) *
-                            (p_NW_UT_0[indNW - 1] + p_NW_UT_r[indNW - 1] * b_r)) / 3600
+                            (p_NW_UT_0[indNW] + p_NW_UT_r[indNW] * b_r)) / 3600
             E_NW_VP = N_VP_copy * t_Rx * (p_NW_UT_0[0] + p_NW_UT_r[0] * b_r) / 3600
 
             E_together = np.concatenate(([np.sum(E_UT) + E_VP_0 + E_VP_Tx + E_VP_Rx + E_VP_copy +
-                                        E_VP_dec[indTransc - 1] + E_VP_enc[indTransc - 1] + E_VP_store +
+                                        E_VP_dec[enc_type] + E_VP_enc[enc_type] + E_VP_store +
                                         E_NW_UT + E_NW_VP],
                                         E_UT, [E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
-                                                E_VP_dec[indTransc - 1], E_VP_enc[indTransc - 1], E_VP_store,
+                                                E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
                                                 E_NW_UT, E_NW_VP]))
 
-            E_showAll.append(E_together)
+            E_showAll[enc_type].append(E_together)
 
-    E_showAll = np.array(E_showAll)
+            iter_nr += 1
+            print(f"[{"#"*iter_nr}{" "*(iter_total-iter_nr)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+
+    # Move to the next line, to continue after the iteration counter
+    print()
+
+    # Convert the python lists to np arrays
+    E_showAll = list(map(lambda x: np.array(x), E_showAll))
+
     return E_showAll
 
 def plot_results(E_showAll, x_axis):
@@ -89,8 +115,8 @@ def plot_results(E_showAll, x_axis):
     ax = fig.subplots(1)
 
     # Plot the two lines for the high and low energy encoding
-    ax.loglog(x_axis, E_showAll[0:NUM_DATAPOINTS, 0], label='High Energy Encoder', linewidth=1.5)
-    ax.loglog(x_axis, E_showAll[NUM_DATAPOINTS:NUM_DATAPOINTS*2, 0], label='Low Energy Encoder', linewidth=1.5)
+    ax.loglog(x_axis, E_showAll[EncoderType.HIGH_ENERGY][:, 0], label='High Energy Encoder', linewidth=1.5)
+    ax.loglog(x_axis, E_showAll[EncoderType.LOW_ENERGY][:, 0], label='Low Energy Encoder', linewidth=1.5)
 
     # Set the grid lines on both axes, but remove the minor
     # grid lines for the x axis
@@ -118,10 +144,11 @@ def plot_results(E_showAll, x_axis):
 
 def scenario_analysis(E_showAll):
     # Scenario analysis
-    perVid_1click_highEnergyEnc = E_showAll[0, 0]
-    perVid_1Mioclick_highEnergyEnc = E_showAll[NUM_DATAPOINTS-1, 0]
-    perVid_1click_lowEnergyEnc = E_showAll[NUM_DATAPOINTS, 0]
-    perVid_1Mioclick_lowEnergyEnc = E_showAll[-1, 0]
+    perVid_1click_highEnergyEnc = E_showAll[EncoderType.HIGH_ENERGY][0, 0]
+    perVid_1Mioclick_highEnergyEnc = E_showAll[EncoderType.HIGH_ENERGY][-1, 0]
+
+    perVid_1click_lowEnergyEnc = E_showAll[EncoderType.LOW_ENERGY][0, 0]
+    perVid_1Mioclick_lowEnergyEnc = E_showAll[EncoderType.LOW_ENERGY][-1, 0]
 
     n1clicks = 49990
     n1Mioclicks = 10
