@@ -4,8 +4,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from enum import IntEnum
 from typing import Any
-
-NUM_DATAPOINTS = 32
+from pathlib import Path
 
 ## Enum definitions
 
@@ -162,7 +161,7 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     return E_showAll
 
-def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[np.float64]):
+def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[np.float64], path: Path):
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     ax = fig.subplots(1)
@@ -192,7 +191,7 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[n
     ax.set_title('Energy Consumption vs Number of Requests')
 
     # Save the figure to the file system
-    fig.savefig('../images/energy_consumption_plot.png')
+    fig.savefig(f"{path}/energy_consumption_plot.png")
 
 
 # TODO: This function contains a bug: index -1 is 10m clicks, not 1m clicks
@@ -216,11 +215,3 @@ def scenario_analysis(E_showAll: list[npt.NDArray[np.float64]]):
     print("Energy if all high-energy encoder:", E_highEnc)
     print("Energy if all low-energy encoder:", E_lowEnc)
     print("Energy if optimized encoder:", E_optEnc)
-
-# Script entry point
-if __name__ == "__main__":
-    x_axis = np.logspace(0, 7, num=NUM_DATAPOINTS)
-    E_showAll = calculate_datapoints(x_axis)
-
-    plot_results(E_showAll, x_axis)
-    scenario_analysis(E_showAll)

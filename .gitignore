@@ -17,3 +17,5 @@
 # Avoid pushing the original MATLAB file
 *.m
 
+# Avoid pushing Python, mypy and ruff cache files
+**/*cache*/
