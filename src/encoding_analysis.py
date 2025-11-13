@@ -2,79 +2,41 @@ import numpy as np
 import numpy.typing as npt
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
-from enum import IntEnum
-from typing import Any
 from pathlib import Path
+from data_class import DataClass, EncoderType, NetworkType
 
-## Enum definitions
+def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[float, np.ndarray | None]:
+    """
+    TODO!
 
-class EncoderType(IntEnum):
-    LOW_ENERGY = 0
-    HIGH_ENERGY = 1
+    Calculate the energy usage of the video streaming chain based on which encoding is used,
+    and the number of requests made for this specific video.
 
-class NetworkType(IntEnum):
-    FIXED_NETWORK = 0
-    MOBILE_NETWORK = 1
+    Can be used to fix the bug in `scenario_analysis()`, though it requires
+    the configuration to be separated out from the double for loop in
+    `calculate_datapoints()` first!
 
-class UserTerminalType(IntEnum):
-    SMARTPHONE = 0
-    TABLET = 1
-    LAPTOP = 2
-    TV = 3
-    DESKTOP_PC = 4
+    ## Return value
+    The float in the tuple represents the total energy usage of a video with
+    this numer of request and this encoding type.
+    The ndarray can represent different sub-parts of this total energy figure,
+    and is optional as it might not be needed
+    """
+
+    # TODO: Receive a DataClass instance which should define a "enc_type"
+    # function of sorts, that calculates and stores the right values for
+    # the given "enc_type" (optionally just redo those calculations every time in this function)
+    # Then, this function only calculates the last few values, and combines
+    # them into a single, total energy value.
+    return (0, None)
 
 
 def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np.float64]]:
     # Initialize list to store energy results
     E_showAll: list[npt.NDArray[np.float64]] = []
 
-    # Video parameters
-    time_Rx = 2 * 3600
-    time_Tx = 2 * 3600
-    time_Tx_Rx = 0
-
-    ## UT parameters
-
-    # UT parameters: how many devices of device type = index
-    # are receiving, sending or sending and receiving
-    UT_Rx_count = np.array([0, 0, 0, 1, 0], dtype=np.uint32)
-    UT_Tx_count = np.array([0, 0, 0, 0, 1], dtype=np.uint32)
-    UT_Tx_Rx_count = np.array([0, 0, 0, 0, 0], dtype=np.uint32)
-
-    # Energy parameters for User Terminals (UT's)
-    # List contains power usage info for the following device types:
-    # Smartphone, Tablet, Laptop, TV, Desktop PC
-    p_UT_0 = np.array([0.805, 10, 20, 100, 100], dtype=np.float64)  # in W
-    p_UT_Rx = np.array([1.524, 0, 0, 0, 0], dtype=np.float64)       # in W
-    p_UT_Tx = np.array([1.809, 0, 0, 0, 0], dtype=np.float64)       # in W
-
-    ## VP parameters
-    # VP server parameters
-    eta_VP = 1.08
-    server_count = 1
-    VP_trans_count = 1
-    VP_Rx_count = VP_trans_count
-    VP_copy_count = VP_trans_count * (server_count - 1) * 0.5
-    VP_store_count = VP_copy_count + VP_trans_count
-
-    # VP encoding/decoding power parameters
-    p_VP_enc = np.array([0.2, 90000], dtype=np.float64)    # in W
-    p_VP_dec = np.array([0.719, 24.42], dtype=np.float64)  # in W
-
-    # VP energy usage rates parameters
-    e_VP_store = 0.59   # Wh per MB
-    e_VP_Rx = 0.624e-3  # Wh per MB
-    e_VP_Tx = 0.624e-3  # Wh per MB
-    E_VP_0 = 0.0 # TODO: this seems to nullify the calculation later below...
-    # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
-    E_VP_0 = eta_VP * server_count * E_VP_0
-
-    ## Network parameters
-
-    # Power parameters for fixed networks (index 0) and mobile networks (index 1)
-    p_NW_UT_0 = np.array([1.5, 0.2], dtype=np.float64)    # Idle power usage in W
-    p_NW_UT_r = np.array([0.03, 0.03], dtype=np.float64)  # Power usage in W/Mbps
-    network_type = NetworkType.FIXED_NETWORK
+    # Define as `d`, as it's nice and short haha
+    d = DataClass()
 
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
@@ -85,18 +47,18 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
         # Select the correct bit-rate for this encoder type
         bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
 
-        B_r = bit_rate * time_Rx / 8 # TODO: Seems to be how many bytes are received
+        B_r = bit_rate * d.time_Rx / 8 # TODO: Seems to be how many bytes are received
 
         # TODO: figure out what's being calculated here
-        E_VP_Rx = eta_VP * VP_Rx_count * bit_rate * time_Tx / 8 * e_VP_Tx
-        E_VP_copy = eta_VP * VP_copy_count * B_r * e_VP_Tx
-        E_VP_dec = eta_VP * VP_trans_count * time_Tx * p_VP_dec / 3600
-        E_VP_enc = eta_VP * VP_trans_count * p_VP_enc / 3600 * time_Tx
-        E_VP_store = eta_VP * VP_store_count * B_r / 8 * e_VP_store
+        E_VP_Rx = d.eta_VP * d.VP_Rx_count * bit_rate * d.time_Tx / 8 * d.e_VP_Tx
+        E_VP_copy = d.eta_VP * d.VP_copy_count * B_r * d.e_VP_Tx
+        E_VP_dec = d.eta_VP * d.VP_trans_count * d.time_Tx * d.p_VP_dec / 3600
+        E_VP_enc = d.eta_VP * d.VP_trans_count * d.p_VP_enc / 3600 * d.time_Tx
+        E_VP_store = d.eta_VP * d.VP_store_count * B_r / 8 * d.e_VP_store
 
         # We assume fixed networks between data centers
         fixed = NetworkType.FIXED_NETWORK
-        E_NW_VP = VP_copy_count * time_Rx * (p_NW_UT_0[fixed] + p_NW_UT_r[fixed] * bit_rate) / 3600
+        E_NW_VP = d.VP_copy_count * d.time_Rx * (d.p_NW_UT_0[fixed] + d.p_NW_UT_r[fixed] * bit_rate) / 3600
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[float] = list()
@@ -104,26 +66,26 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
         for device_count in x_axis:
 
             # Calculate energies for User Terminals (UT's)
-            E_UT = (device_count * UT_Rx_count * time_Rx * (p_UT_0 + p_UT_Rx) +
-                    device_count * UT_Tx_count * time_Tx * (p_UT_0 + p_UT_Tx) +
-                    device_count * UT_Tx_Rx_count * time_Tx_Rx * (p_UT_0 + p_UT_Tx + p_UT_Rx)) / 3600
+            E_UT = (device_count * d.UT_Rx_count * d.time_Rx * (d.p_UT_0 + d.p_UT_Rx) +
+                    device_count * d.UT_Tx_count * d.time_Tx * (d.p_UT_0 + d.p_UT_Tx) +
+                    device_count * d.UT_Tx_Rx_count * d.time_Tx_Rx * (d.p_UT_0 + d.p_UT_Tx + d.p_UT_Rx)) / 3600
 
             # if device_count == 1 and enc_type == EncoderType.LOW_ENERGY:
             #     print(f"E_UT: {E_UT}")
 
             # VP calculations
-            VP_Tx_count = np.sum(device_count * UT_Rx_count)
+            VP_Tx_count = np.sum(device_count * d.UT_Rx_count)
             # TODO: figure out what's calculated here
-            E_VP_Tx = eta_VP * VP_Tx_count * B_r * e_VP_Rx
+            E_VP_Tx = d.eta_VP * VP_Tx_count * B_r * d.e_VP_Rx
 
-            E_NW_UT = np.sum(device_count * (UT_Rx_count * time_Rx + UT_Tx_count * time_Tx + UT_Tx_Rx_count * time_Tx_Rx) *
-                            (p_NW_UT_0[network_type] + p_NW_UT_r[network_type] * bit_rate)) / 3600
+            E_NW_UT = np.sum(device_count * (d.UT_Rx_count * d.time_Rx + d.UT_Tx_count * d.time_Tx + d.UT_Tx_Rx_count * d.time_Tx_Rx) *
+                            (d.p_NW_UT_0[d.network_type] + d.p_NW_UT_r[d.network_type] * bit_rate)) / 3600
 
             # Calculate the total energy usage of the Network (NW) part
             E_NW = E_NW_UT + E_NW_VP
 
             # Calculate the total energy usage of the Video Provider (VP) part
-            E_VP = E_VP_0 + E_VP_Tx + E_VP_Rx + E_VP_copy + \
+            E_VP = d.E_VP_0 + E_VP_Tx + E_VP_Rx + E_VP_copy + \
                     E_VP_dec[enc_type] + E_VP_enc[enc_type] + E_VP_store
 
             # Calculate the total energy usage through the individual parts
@@ -142,11 +104,15 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
             # This should be improved, but we don't use it atm, so no hurry
             # TODO: improve when we want to use this again.
             _E_together = np.concatenate(([E_total], E_UT,
-                                          [E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
+                                          [d.E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
                                            E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
                                            E_NW_UT, E_NW_VP]))
 
             energy_values.append(E_total)
+
+            # TODO: we want to end up with the statement below being
+            # all that's needed to be called in this loop.
+            # energy_values.append(calculate_energy_usage(device_count, enc_type))
 
             iter_nr += 1
             print(f"[{"#"*iter_nr}{"."*(iter_total-iter_nr)}] {iter_nr}/{iter_total}", flush=True, end="\r")
@@ -155,9 +121,6 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     # Move to the next line, to continue after the iteration counter
     print()
-
-    # Convert the python lists to np arrays
-    # E_showAll = list(map(lambda x: np.array(x), E_showAll))
 
     return E_showAll
 
