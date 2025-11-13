@@ -27,85 +27,105 @@ def calculate_datapoints(x_axis):
     # Initialize list to store energy results
     E_showAll = [[] for _ in EncoderType]
 
+    # Video parameters
+    time_Rx = 2 * 3600
+    time_Tx = 2 * 3600
+    time_Tx_Rx = 0
+
+    ## UT parameters
+
+    # UT parameters: how many devices of device type = index
+    # are receiving, sending or sending and receiving
+    UT_Rx_count = np.array([0, 0, 0, 1, 0])
+    UT_Tx_count = np.array([0, 0, 0, 0, 1])
+    UT_Tx_Rx_count = np.array([0, 0, 0, 0, 0])
+
+    # Energy parameters for User Terminals (UT's)
+    # List contains power usage info for the following device types:
+    # Smartphone, Tablet, Laptop, TV, Desktop PC
+    p_UT_0 = np.array([0.805, 10, 20, 100, 100])  # in W
+    p_UT_Rx = np.array([1.524, 0, 0, 0, 0])       # in W
+    p_UT_Tx = np.array([1.809, 0, 0, 0, 0])       # in W
+
+    ## VP parameters
+    # VP server parameters
+    eta_VP = 1.08
+    server_count = 1
+    VP_trans_count = 1
+    VP_Rx_count = VP_trans_count
+    VP_copy_count = VP_trans_count * (server_count - 1) * 0.5
+    VP_store_count = VP_copy_count + VP_trans_count
+
+    # VP encoding/decoding power parameters
+    p_VP_enc = np.array([0.2, 90000])    # in W
+    p_VP_dec = np.array([0.719, 24.42])  # in W
+
+    # VP energy usage rates parameters
+    e_VP_store = 0.59   # Wh per MB
+    e_VP_Rx = 0.624e-3  # Wh per MB
+    e_VP_Tx = 0.624e-3  # Wh per MB
+    E_VP_0 = 0 # TODO: this seems to nullify the calculation later below...
+    # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
+    E_VP_0 = eta_VP * server_count * E_VP_0
+
+    ## Network parameters
+
+    # Power parameters for fixed networks (index 0) and mobile networks (index 1)
+    p_NW_UT_0 = np.array([1.5, 0.2])    # Idle power usage in W
+    p_NW_UT_r = np.array([0.03, 0.03])  # Power usage in W/Mbps
+    network_type = NetworkType.FIXED_NETWORK
+
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
     iter_nr = 0
 
     # Loop over encoder types
     for enc_type in EncoderType:
+        # Select the correct bit-rate for this encoder type
+        bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
+
+        B_r = bit_rate * time_Rx / 8 # TODO: Seems to be how many bytes are received
+
+        # TODO: figure out what's being calculated here
+        E_VP_Rx = eta_VP * VP_Rx_count * bit_rate * time_Tx / 8 * e_VP_Tx
+        E_VP_copy = eta_VP * VP_copy_count * B_r * e_VP_Tx
+        E_VP_dec = eta_VP * VP_trans_count * time_Tx * p_VP_dec / 3600
+        E_VP_enc = eta_VP * VP_trans_count * p_VP_enc / 3600 * time_Tx
+        E_VP_store = eta_VP * VP_store_count * B_r / 8 * e_VP_store
+
+        # We assume fixed networks between data centers
+        fixed = NetworkType.FIXED_NETWORK
+        E_NW_VP = VP_copy_count * time_Rx * (p_NW_UT_0[fixed] + p_NW_UT_r[fixed] * bit_rate) / 3600
+
         for N_D in x_axis:
-            # Video parameters
-            time_Rx = 2 * 3600
-            time_Tx = 2 * 3600
-            time_Tx_Rx = 0
 
-            # Select the correct bit-rate for this encoder type
-            bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
-
-            # UT parameters: how many devices of device type = index
-            # are receiving, sending or sending and receiving
-            UT_Rx_count = np.array([0, 0, 0, 1, 0])
-            UT_Tx_count = np.array([0, 0, 0, 0, 1])
-            UT_Tx_Rx_count = np.array([0, 0, 0, 0, 0])
-            network_type = NetworkType.FIXED_NETWORK
-
-            # VP parameters
-            server_count = 1
-            VP_Tx_count = np.sum(N_D * UT_Rx_count)
-            VP_trans_count = 1
-            VP_Rx_count = VP_trans_count
-            VP_copy_count = VP_trans_count * (server_count - 1) * 0.5
-            VP_store_count = VP_copy_count + VP_trans_count
-
-            # Energy parameters for User Terminals (UT's)
-            # List contains power usage info for the following device types:
-            # Smartphone, Tablet, Laptop, TV, Desktop PC
-            p_UT_0 = np.array([0.805, 10, 20, 100, 100])  # in W
-            p_UT_Rx = np.array([1.524, 0, 0, 0, 0])       # in W
-            p_UT_Tx = np.array([1.809, 0, 0, 0, 0])       # in W
-
-            eta_VP = 1.08
-            p_VP_enc = np.array([0.2, 90000])    # in W
-            p_VP_dec = np.array([0.719, 24.42])  # in W
-            e_VP_store = 0.59   # Wh per MB
-            e_VP_Rx = 0.624e-3  # Wh per MB
-            e_VP_Tx = 0.624e-3  # Wh per MB
-            E_VP_0 = 0 # TODO: this seems to nullify the calculation later below...
-            # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
-
-            # Power parameters for fixed networks (index 0) and mobile networks (index 1)
-            p_NW_UT_0 = np.array([1.5, 0.2])    # Idle power usage in W
-            p_NW_UT_r = np.array([0.03, 0.03])  # Power usage in W/Mbps
-
-            # Calculate energies
+            # Calculate energies for User Terminals (UT's)
             E_UT = (N_D * UT_Rx_count * time_Rx * (p_UT_0 + p_UT_Rx) +
                     N_D * UT_Tx_count * time_Tx * (p_UT_0 + p_UT_Tx) +
                     N_D * UT_Tx_Rx_count * time_Tx_Rx * (p_UT_0 + p_UT_Tx + p_UT_Rx)) / 3600
 
-            B_r = bit_rate * time_Rx / 8 # TODO: Seems to be how many bytes are received
-
-            # TODO: figure out what's being calculated here
-            E_VP_0 = eta_VP * server_count * E_VP_0
+            # VP calculations
+            VP_Tx_count = np.sum(N_D * UT_Rx_count)
+            # TODO: figure out what's calculated here
             E_VP_Tx = eta_VP * VP_Tx_count * B_r * e_VP_Rx
-            E_VP_Rx = eta_VP * VP_Rx_count * bit_rate * time_Tx / 8 * e_VP_Tx
-            E_VP_copy = eta_VP * VP_copy_count * B_r * e_VP_Tx
-            E_VP_dec = eta_VP * VP_trans_count * time_Tx * p_VP_dec / 3600
-            E_VP_enc = eta_VP * VP_trans_count * p_VP_enc / 3600 * time_Tx
-            E_VP_store = eta_VP * VP_store_count * B_r / 8 * e_VP_store
 
             E_NW_UT = np.sum(N_D * (UT_Rx_count * time_Rx + UT_Tx_count * time_Tx + UT_Tx_Rx_count * time_Tx_Rx) *
                             (p_NW_UT_0[network_type] + p_NW_UT_r[network_type] * bit_rate)) / 3600
 
-            # We assume fixed networks between data centers
-            fixed = NetworkType.FIXED_NETWORK
-            E_NW_VP = VP_copy_count * time_Rx * (p_NW_UT_0[fixed] + p_NW_UT_r[fixed] * bit_rate) / 3600
+            # Calculate the total energy usage of the Network (NW) part
+            E_NW = E_NW_UT + E_NW_VP
 
-            E_together = np.concatenate(([np.sum(E_UT) + E_VP_0 + E_VP_Tx + E_VP_Rx + E_VP_copy +
-                                        E_VP_dec[enc_type] + E_VP_enc[enc_type] + E_VP_store +
-                                        E_NW_UT + E_NW_VP],
-                                        E_UT, [E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
-                                                E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
-                                                E_NW_UT, E_NW_VP]))
+            # Calculate the total energy usage of the Video Provider (VP) part
+            E_VP = E_VP_0 + E_VP_Tx + E_VP_Rx + E_VP_copy + \
+                    E_VP_dec[enc_type] + E_VP_enc[enc_type] + E_VP_store
+
+            # Calculate the total energy usage through the individual parts
+            E_total = np.sum(E_UT) + E_VP + E_NW
+
+            E_together = np.concatenate(([E_total], E_UT,
+                                         [E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
+                                          E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
+                                         E_NW_UT, E_NW_VP]))
 
             E_showAll[enc_type].append(E_together)
 
