@@ -1,0 +1,19 @@
+
+# Avoid pushing local configurations
+/.venv/
+/.vscode/
+/images/
+
+# Avoid pushing random text files
+*.txt
+!requirements.txt
+
+# Avoid pushing log files
+*.log
+
+# Avoid pushing a folder that contains some AI-generated files
+**/copilot-meuk/
+
+# Avoid pushing the original MATLAB file
+*.m
+
