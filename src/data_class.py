@@ -1,9 +1,12 @@
 import numpy as np
 from enum import IntEnum
+from typing import Any
 
 ## Enum definitions
 
 class EncoderType(IntEnum):
+    # TODO: make generic through the enum functional API:
+    # https://docs.python.org/3/howto/enum.html#functional-api
     LOW_ENERGY = 0
     HIGH_ENERGY = 1
 
@@ -12,6 +15,7 @@ class NetworkType(IntEnum):
     MOBILE_NETWORK = 1
 
 class UserTerminalType(IntEnum):
+    # TODO: make configurable as well
     SMARTPHONE = 0
     TABLET = 1
     LAPTOP = 2
@@ -21,46 +25,57 @@ class UserTerminalType(IntEnum):
 
 # TODO: split up the DataStore into Configuration (e.g. independent of either encoding
 # or request count values) and EncoderVariables (or smth)
-class DataStore:
+class Configuration:
 
-    def __init__(self):
+    def __init__(self, config: dict[str, Any]):
+        """
+        Turn the given config into a Configuration class
+        """
+        assert len(config) > 0, "config must not be empty"
+
         # Video parameters
-        self.time_Rx = 2 * 3600
-        self.time_Tx = 2 * 3600
-        self.time_Tx_Rx = 0
+        video = config["video"]
+        self.time_Rx = video["time_Rx"]
+        self.time_Tx = video["time_Tx"]
+        self.time_Tx_Rx = video["time_Tx_Rx"]
 
         ## UT parameters
 
         # UT parameters: how many devices of device type = index
         # are receiving, sending or sending and receiving
-        self.UT_Rx_count = np.array([0, 0, 0, 1, 0], dtype=np.uint32)
-        self.UT_Tx_count = np.array([0, 0, 0, 0, 1], dtype=np.uint32)
-        self.UT_Tx_Rx_count = np.array([0, 0, 0, 0, 0], dtype=np.uint32)
+        ut = config["ut"]
+        self.UT_Rx_count = np.array(ut["Rx_count"], dtype=np.uint32)
+        self.UT_Tx_count = np.array(ut["Tx_count"], dtype=np.uint32)
+        self.UT_Tx_Rx_count = np.array(ut["Tx_Rx_count"], dtype=np.uint32)
 
         # Energy parameters for User Terminals (UT's)
         # List contains power usage info for the following device types:
         # Smartphone, Tablet, Laptop, TV, Desktop PC
-        self.p_UT_0 = np.array([0.805, 10, 20, 100, 100], dtype=np.float64)  # in W
-        self.p_UT_Rx = np.array([1.524, 0, 0, 0, 0], dtype=np.float64)       # in W
-        self.p_UT_Tx = np.array([1.809, 0, 0, 0, 0], dtype=np.float64)       # in W
+        p_ut = ut["power"]
+        self.p_UT_0 = np.array(p_ut["idle"], dtype=np.float64)  # in W
+        self.p_UT_Rx = np.array(p_ut["Rx"], dtype=np.float64)   # in W
+        self.p_UT_Tx = np.array(p_ut["Rx"], dtype=np.float64)   # in W
 
         ## VP parameters
         # VP server parameters
-        self.eta_VP = 1.08
-        self.server_count = 1
-        self.VP_trans_count = 1
+        vp = config["vp"]
+        self.eta_VP = vp["eta"]
+        self.server_count = vp["server_count"]
+        self.VP_trans_count = vp["trans_count"]
         self.VP_Rx_count = self.VP_trans_count
         self.VP_copy_count = self.VP_trans_count * (self.server_count - 1) * 0.5
         self.VP_store_count = self.VP_copy_count + self.VP_trans_count
 
         # VP encoding/decoding power parameters
-        self.p_VP_enc = np.array([0.2, 90000], dtype=np.float64)    # in W
-        self.p_VP_dec = np.array([0.719, 24.42], dtype=np.float64)  # in W
+        self.p_VP_enc = np.array(vp["power"]["enc"], dtype=np.float64)    # in W
+        self.p_VP_dec = np.array(vp["power"]["dec"], dtype=np.float64)  # in W
 
         # VP energy usage rates parameters
-        self.e_VP_store = 0.59   # Wh per MB
-        self.e_VP_Rx = 0.624e-3  # Wh per MB
-        self.e_VP_Tx = 0.624e-3  # Wh per MB
+        vp_energy = vp["energy"]
+        self.e_VP_store = vp_energy["store"]  # Wh per MB
+        self.e_VP_Rx = vp_energy["Rx"]        # Wh per MB
+        self.e_VP_Tx = vp_energy["Tx"]        # Wh per MB
+
         self.E_VP_0 = 0.0 # TODO: this seems to nullify the calculation later below...
         # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
         self.E_VP_0 = self.eta_VP * self.server_count * self.E_VP_0
@@ -68,8 +83,9 @@ class DataStore:
         ## Network parameters
 
         # Power parameters for fixed networks (index 0) and mobile networks (index 1)
-        self.p_NW_UT_0 = np.array([1.5, 0.2], dtype=np.float64)    # Idle power usage in W
-        self.p_NW_UT_r = np.array([0.03, 0.03], dtype=np.float64)  # Power usage in W/Mbps
+        nw_ut_power = config["nw"]["ut"]["power"]
+        self.p_NW_UT_0 = np.array(nw_ut_power["idle"], dtype=np.float64)  # Idle power usage in W
+        self.p_NW_UT_r = np.array(nw_ut_power["rate"], dtype=np.float64)  # Power usage in W/Mbps
         self.network_type = NetworkType.FIXED_NETWORK
 
         self.enc_type = None
@@ -152,3 +168,11 @@ class DataStore:
         #                                 E_NW_UT, E_NW_VP]))
 
         return E_total
+
+class Scenario:
+
+    def __init__(self, config: dict[str, Any]):
+        videos = config["scenario"]["videos"]
+        self.click_counts = np.array(list(map(lambda x: x["clicks"], videos)))
+        self.video_counts = np.array(list(map(lambda x: x["amount"], videos)))
+

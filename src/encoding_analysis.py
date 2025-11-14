@@ -3,7 +3,8 @@ import numpy.typing as npt
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
-from data_class import DataStore, EncoderType, NetworkType
+from data_class import Configuration, EncoderType, Scenario
+from config_parsing import TomlConfig
 
 def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[float, np.ndarray | None]:
     """
@@ -36,7 +37,7 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
     E_showAll: list[npt.NDArray[np.float64]] = []
 
     # Define as `d`, as it's nice and short haha
-    d = DataStore()
+    d = Configuration(TomlConfig.toml_config)
 
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
@@ -108,16 +109,17 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[n
 # the optimal solution, we can instead find it through analysis.
 def scenario_analysis(E_showAll: list[npt.NDArray[np.float64]]):
     # Scenario analysis
-    request_number_list = np.array([1, 10e6])
-    video_count = np.array([49990, 10])
+    scenario = Scenario(TomlConfig.toml_config)
+    # request_number_list = np.array([1, 10e6])
+    # video_count = np.array([49990, 10])
     energy_list = []
 
-    d = DataStore()
+    d = Configuration(TomlConfig.toml_config)
     for enc_type in EncoderType:
         d.store_encoder_type(enc_type)
         energy_values = []
 
-        for device_count in request_number_list:
+        for device_count in scenario.click_counts:
             energy_values.append(d.calculate_energy_usage(device_count))
 
         energy_list.append(np.array(energy_values))
@@ -127,12 +129,12 @@ def scenario_analysis(E_showAll: list[npt.NDArray[np.float64]]):
     # j: index corresponding to the video count and request number list defined above
     energy_list = np.array(energy_list)
 
-    E_onlyHigh = np.sum(energy_list[EncoderType.HIGH_ENERGY] * video_count)
-    E_onlyLow = np.sum(energy_list[EncoderType.LOW_ENERGY] * video_count)
+    E_onlyHigh = np.sum(energy_list[EncoderType.HIGH_ENERGY] * scenario.video_counts)
+    E_onlyLow = np.sum(energy_list[EncoderType.LOW_ENERGY] * scenario.video_counts)
 
     # Get optimal configuration:
     E_optimal = 0
-    for i, count in enumerate(video_count):
+    for i, count in enumerate(scenario.video_counts):
         lowest_energy = np.min(energy_list[:, i])
         E_optimal += lowest_energy * count
 

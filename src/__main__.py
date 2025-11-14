@@ -1,8 +1,8 @@
 import numpy as np
 import argparse
-import os
 from pathlib import Path
-from encoding_analysis import *
+from encoding_analysis import calculate_datapoints, plot_results, scenario_analysis
+from config_parsing import TomlConfig
 
 NUM_DATAPOINTS = 32
 
@@ -45,6 +45,8 @@ def main():
     if args is None:
         print("Some argument was invalid. Please double check your arguments and try again!")
         return
+
+    _config = TomlConfig.load_config(args.config_file)
 
     x_axis = np.logspace(0, 7, num=args.datapoints)
     E_showAll = calculate_datapoints(x_axis)

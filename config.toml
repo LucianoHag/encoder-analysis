@@ -1,0 +1,90 @@
+# This toml file is a representation of the configuration used in
+# the original program used by the authors of doi.org/10.1109/MCAS.2023.3234739
+
+[meta]
+# Can be used for meta-program stuff e.g.:
+# print progress bar? Print variables? etc.
+datapoints = 8
+image_path = "./images/"
+# Below values can be used in np.logspace for customization!
+views.min_e = 0 # Minimum video views exponent
+views.max_e = 8 # Maximum video views exponent
+
+[video]
+time_Rx = 7200 # Amount of time streams are received, in s
+time_Tx = 7200 # Amount of time streams are sent, in s
+# Currently unused
+time_Tx_Rx = 0 # Amount of time streams are sent & received, in s
+high_energy.bit_rate = 32 # Bit rate for high encoding energy, in Mb/s
+low_energy.bit_rate  = 80 # Bit rate for low encoding energy, in Mb/s
+# index_transcoder_high = 2
+# index_transcoder_low = 1
+
+# Dynamically specify a list of encoders (not yet supported...)
+[[encoders]]
+name = "LOW_ENERGY"
+bit_rate = 80     # in Mb/s
+power_enc = 0.2   # in W
+power_dec = 0.719 # in W
+
+[[encoders]]
+name = "HIGH_ENERGY"
+bit_rate = 32     # Mb/s
+power_enc = 90000 # in W
+power_dec = 24.42 # in W
+
+# TODO: make the user terminal types configurable...
+[ut]
+# Indices in the arrays represent the following User Terminals:
+# 1: Smartphone, 2: Tablet, 3: Laptop, 4: TV, 5: Desktop PC
+Rx_count = [ 0, 0, 0, 1, 0,] # Number of devices receiving the video stream
+Tx_count = [ 0, 0, 0, 0, 1,] # Number of devices sending the video stream
+Tx_Rx_count = [ 0, 0, 0, 0, 0,] # Number of devices sending and receiving the video stream
+power.idle = [ 0.805, 10.0, 20.0, 100.0, 100.0,] # Idle power of devices, in W
+power.Rx = [ 1.524, 0.0, 0.0, 0.0, 0.0,] # Added power for receiving, in W
+power.Tx = [ 1.809, 0.0, 0.0, 0.0, 0.0,] # Added power for sending, in W
+
+[vp]
+server_count = 1
+trans_count = 1
+eta = 1.08
+power.enc = [ 0.2, 90000.0,]   # Encoding power, in W
+power.dec = [ 0.719, 24.42,] # Decoding power, in W
+energy.store = 0.59   # Storage energy in Wh per MB
+energy.Rx = 0.624e-3  # Rx energy in Wh per MB
+energy.Tx = 0.624e-3  # Tx energy in Wh per MB
+
+[nw]
+ut.power.idle = [ 1.5,  0.2, ]  # Idle power of network in W
+ut.power.rate = [ 0.03, 0.03,]  # Linear power of network in W/Mbps
+is_fixed = true
+
+# [energy]
+# E_VP_0 = 0 # ????? What is this??? Idle VP power????
+
+# [plot]
+# figsize = [ 8, 6,]
+# xlim = [ 1, 10000000,]
+# xlabel = "Number of requests"
+# ylabel = "Yearly energy consumption"
+# title = "Energy Consumption vs Number of Requests"
+
+# Specify a scenario through different videos on the platform
+[scenario]
+
+[[scenario.videos]] # Each [[scenario.videos]] is a video entry for this scenario
+name = "popular"    # The name of this video type on the platform
+clicks = 10e6       # The number of clicks for this video type on the platform
+amount = 10         # The amount of videos of this type present on the platform
+
+[[scenario.videos]]
+name = "unpopular"
+clicks = 1
+amount = 49990
+
+# Add more video types to this scenario as following:
+# [[scenario.videos]]
+# name = "midpopular"
+# clicks = 10_000
+# amount = 100
+
