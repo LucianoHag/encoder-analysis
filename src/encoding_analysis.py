@@ -3,7 +3,7 @@ import numpy.typing as npt
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
-from data_class import DataClass, EncoderType, NetworkType
+from data_class import DataStore, EncoderType, NetworkType
 
 def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[float, np.ndarray | None]:
     """
@@ -36,7 +36,7 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
     E_showAll: list[npt.NDArray[np.float64]] = []
 
     # Define as `d`, as it's nice and short haha
-    d = DataClass()
+    d = DataStore()
 
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
@@ -44,75 +44,13 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        # Select the correct bit-rate for this encoder type
-        bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
-
-        B_r = bit_rate * d.time_Rx / 8 # TODO: Seems to be how many bytes are received
-
-        # TODO: figure out what's being calculated here
-        E_VP_Rx = d.eta_VP * d.VP_Rx_count * bit_rate * d.time_Tx / 8 * d.e_VP_Tx
-        E_VP_copy = d.eta_VP * d.VP_copy_count * B_r * d.e_VP_Tx
-        E_VP_dec = d.eta_VP * d.VP_trans_count * d.time_Tx * d.p_VP_dec / 3600
-        E_VP_enc = d.eta_VP * d.VP_trans_count * d.p_VP_enc / 3600 * d.time_Tx
-        E_VP_store = d.eta_VP * d.VP_store_count * B_r / 8 * d.e_VP_store
-
-        # We assume fixed networks between data centers
-        fixed = NetworkType.FIXED_NETWORK
-        E_NW_VP = d.VP_copy_count * d.time_Rx * (d.p_NW_UT_0[fixed] + d.p_NW_UT_r[fixed] * bit_rate) / 3600
+        d.store_encoder_type(enc_type)
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[float] = list()
 
         for device_count in x_axis:
-
-            # Calculate energies for User Terminals (UT's)
-            E_UT = (device_count * d.UT_Rx_count * d.time_Rx * (d.p_UT_0 + d.p_UT_Rx) +
-                    device_count * d.UT_Tx_count * d.time_Tx * (d.p_UT_0 + d.p_UT_Tx) +
-                    device_count * d.UT_Tx_Rx_count * d.time_Tx_Rx * (d.p_UT_0 + d.p_UT_Tx + d.p_UT_Rx)) / 3600
-
-            # if device_count == 1 and enc_type == EncoderType.LOW_ENERGY:
-            #     print(f"E_UT: {E_UT}")
-
-            # VP calculations
-            VP_Tx_count = np.sum(device_count * d.UT_Rx_count)
-            # TODO: figure out what's calculated here
-            E_VP_Tx = d.eta_VP * VP_Tx_count * B_r * d.e_VP_Rx
-
-            E_NW_UT = np.sum(device_count * (d.UT_Rx_count * d.time_Rx + d.UT_Tx_count * d.time_Tx + d.UT_Tx_Rx_count * d.time_Tx_Rx) *
-                            (d.p_NW_UT_0[d.network_type] + d.p_NW_UT_r[d.network_type] * bit_rate)) / 3600
-
-            # Calculate the total energy usage of the Network (NW) part
-            E_NW = E_NW_UT + E_NW_VP
-
-            # Calculate the total energy usage of the Video Provider (VP) part
-            E_VP = d.E_VP_0 + E_VP_Tx + E_VP_Rx + E_VP_copy + \
-                    E_VP_dec[enc_type] + E_VP_enc[enc_type] + E_VP_store
-
-            # Calculate the total energy usage through the individual parts
-            E_total: float = np.sum(E_UT) + E_VP + E_NW
-
-            # What the E_together array represents:
-            # E_showAll[row] = E_together = [
-            #   total_energy,
-            #   E_UT_Rx, E_UT_Tx, E_UT_TxRx,
-            #   E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
-            #   E_VP_dec, E_VP_enc, E_VP_store,
-            #   E_NW_UT, E_NW_VP
-            # ]
-
-            # This way of putting everything together is quite shitty.
-            # This should be improved, but we don't use it atm, so no hurry
-            # TODO: improve when we want to use this again.
-            _E_together = np.concatenate(([E_total], E_UT,
-                                          [d.E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
-                                           E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
-                                           E_NW_UT, E_NW_VP]))
-
-            energy_values.append(E_total)
-
-            # TODO: we want to end up with the statement below being
-            # all that's needed to be called in this loop.
-            # energy_values.append(calculate_energy_usage(device_count, enc_type))
+            energy_values.append(d.calculate_energy_usage(device_count))
 
             iter_nr += 1
             print(f"[{"#"*iter_nr}{"."*(iter_total-iter_nr)}] {iter_nr}/{iter_total}", flush=True, end="\r")
@@ -160,21 +98,50 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[n
 # TODO: This function contains a bug: index -1 is 10m clicks, not 1m clicks
 # However, the authors have made the same error, so changing it will make
 # the two not match up anymore. Somehow we should handle this
+#
+# The current plan for fixing this is to make this function independent of
+# the `E_showAll` array, instead relying on `calculate_energy_usage` with a
+# direct number of views and an encoder type.
+#
+# With the above plan, it also allows for creating more complex scenarios
+# with many encoding types and many video popularities. Instead of hard-coding
+# the optimal solution, we can instead find it through analysis.
 def scenario_analysis(E_showAll: list[npt.NDArray[np.float64]]):
     # Scenario analysis
-    perVid_1click_highEnergyEnc = E_showAll[EncoderType.HIGH_ENERGY][0]
-    perVid_1Mioclick_highEnergyEnc = E_showAll[EncoderType.HIGH_ENERGY][-1]
+    request_number_list = np.array([1, 10e6])
+    video_count = np.array([49990, 10])
+    energy_list = []
 
-    perVid_1click_lowEnergyEnc = E_showAll[EncoderType.LOW_ENERGY][0]
-    perVid_1Mioclick_lowEnergyEnc = E_showAll[EncoderType.LOW_ENERGY][-1]
+    d = DataStore()
+    for enc_type in EncoderType:
+        d.store_encoder_type(enc_type)
+        energy_values = []
 
-    n1clicks = 49990
-    n1Mioclicks = 10
+        for device_count in request_number_list:
+            energy_values.append(d.calculate_energy_usage(device_count))
 
-    E_highEnc = n1clicks * perVid_1click_highEnergyEnc + n1Mioclicks * perVid_1Mioclick_highEnergyEnc
-    E_lowEnc = n1clicks * perVid_1click_lowEnergyEnc + n1Mioclicks * perVid_1Mioclick_lowEnergyEnc
-    E_optEnc = n1clicks * perVid_1click_lowEnergyEnc + n1Mioclicks * perVid_1Mioclick_highEnergyEnc
+        energy_list.append(np.array(energy_values))
 
-    print("Energy if all high-energy encoder:", E_highEnc)
-    print("Energy if all low-energy encoder:", E_lowEnc)
-    print("Energy if optimized encoder:", E_optEnc)
+    # Energy list is a 2d array where the value at index [i, j] represents the following
+    # i: which encoder this energy usage represents
+    # j: index corresponding to the video count and request number list defined above
+    energy_list = np.array(energy_list)
+
+    E_onlyHigh = np.sum(energy_list[EncoderType.HIGH_ENERGY] * video_count)
+    E_onlyLow = np.sum(energy_list[EncoderType.LOW_ENERGY] * video_count)
+
+    # Get optimal configuration:
+    E_optimal = 0
+    for i, count in enumerate(video_count):
+        lowest_energy = np.min(energy_list[:, i])
+        E_optimal += lowest_energy * count
+
+
+
+    # E_highEnc = n1clicks * perVid_1click_highEnergyEnc + n1Mioclicks * perVid_1Mioclick_highEnergyEnc
+    # E_lowEnc = n1clicks * perVid_1click_lowEnergyEnc + n1Mioclicks * perVid_1Mioclick_lowEnergyEnc
+    # E_optEnc = n1clicks * perVid_1click_lowEnergyEnc + n1Mioclicks * perVid_1Mioclick_highEnergyEnc
+
+    print("Energy if all high-energy encoder:", E_onlyHigh)
+    print("Energy if all low-energy encoder:", E_onlyLow)
+    print("Energy if optimized encoder:", E_optimal)

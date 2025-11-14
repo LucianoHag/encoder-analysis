@@ -18,7 +18,10 @@ class UserTerminalType(IntEnum):
     TV = 3
     DESKTOP_PC = 4
 
-class DataClass:
+
+# TODO: split up the DataStore into Configuration (e.g. independent of either encoding
+# or request count values) and EncoderVariables (or smth)
+class DataStore:
 
     def __init__(self):
         # Video parameters
@@ -72,8 +75,13 @@ class DataClass:
         self.enc_type = None
 
     def store_encoder_type(self, enc_type: EncoderType):
-        if self.enc_type is not None and not self.enc_type == enc_type:
+        # update condition: either no enc tpye stored yet or different one stored
+        # self.enc_type is None or self.enc_type != enc_type
+        # early return condition: apply DeMorgan's laws to invert condition
+        # self.enc_type is not None and self.enc_type == enc_type
+        if self.enc_type is not None and self.enc_type == enc_type:
             # Nothing to update
+            print(f"Nothing to update! Stored enc_type: {self.enc_type}, new enc_type: {enc_type}")
             return
 
         # Indicate for which encoder type we're currently storing data
@@ -83,20 +91,64 @@ class DataClass:
         # TODO: store all date from the outer loop in here, everything
         # that's commented out below:
 
-        # B_r = bit_rate * d.time_Rx / 8 # TODO: Seems to be how many bytes are received
+        self.B_r = self.bit_rate * self.time_Rx / 8 # TODO: Seems to be how many bytes are received
 
         # TODO: figure out what's being calculated here
-        # E_VP_Rx = d.eta_VP * d.VP_Rx_count * bit_rate * d.time_Tx / 8 * d.e_VP_Tx
-        # E_VP_copy = d.eta_VP * d.VP_copy_count * B_r * d.e_VP_Tx
-        # E_VP_dec = d.eta_VP * d.VP_trans_count * d.time_Tx * d.p_VP_dec / 3600
-        # E_VP_enc = d.eta_VP * d.VP_trans_count * d.p_VP_enc / 3600 * d.time_Tx
-        # E_VP_store = d.eta_VP * d.VP_store_count * B_r / 8 * d.e_VP_store
+        self.E_VP_Rx = self.eta_VP * self.VP_Rx_count * self.bit_rate * self.time_Tx / 8 * self.e_VP_Tx
+        self.E_VP_copy = self.eta_VP * self.VP_copy_count * self.B_r * self.e_VP_Tx
+        self.E_VP_dec = self.eta_VP * self.VP_trans_count * self.time_Tx * self.p_VP_dec / 3600
+        self.E_VP_enc = self.eta_VP * self.VP_trans_count * self.p_VP_enc / 3600 * self.time_Tx
+        self.E_VP_store = self.eta_VP * self.VP_store_count * self.B_r / 8 * self.e_VP_store
 
-        # # We assume fixed networks between data centers
-        # fixed = NetworkType.FIXED_NETWORK
-        # E_NW_VP = d.VP_copy_count * d.time_Rx * (d.p_NW_UT_0[fixed] + d.p_NW_UT_r[fixed] * bit_rate) / 3600
+        # We assume fixed networks between data centers
+        fixed = NetworkType.FIXED_NETWORK
+        self.E_NW_VP = self.VP_copy_count * self.time_Rx * (self.p_NW_UT_0[fixed] + self.p_NW_UT_r[fixed] * self.bit_rate) / 3600
 
-    def calculate_energy_usage(self, num_requests: int) -> float:
+    def calculate_energy_usage(self, device_count: int) -> float:
         # TODO: maybe calculate the energy usage here instead of in
         # `encoding_analysis.py`? This class already has all data lol
-        ...
+
+        # enc_type must be configured when calling this function!
+        assert self.enc_type is not None, "enc_type must not be none"
+
+        # Calculate energies for User Terminals (UT's)
+        E_UT = (device_count * self.UT_Rx_count * self.time_Rx * (self.p_UT_0 + self.p_UT_Rx) +
+                device_count * self.UT_Tx_count * self.time_Tx * (self.p_UT_0 + self.p_UT_Tx) +
+                device_count * self.UT_Tx_Rx_count * self.time_Tx_Rx * (self.p_UT_0 + self.p_UT_Tx + self.p_UT_Rx)) / 3600
+
+        # VP calculations
+        VP_Tx_count = np.sum(device_count * self.UT_Rx_count)
+        # TODO: figure out what's calculated here
+        E_VP_Tx = self.eta_VP * VP_Tx_count * self.B_r * self.e_VP_Rx
+
+        E_NW_UT = np.sum(device_count * (self.UT_Rx_count * self.time_Rx + self.UT_Tx_count * self.time_Tx + self.UT_Tx_Rx_count * self.time_Tx_Rx) *
+                        (self.p_NW_UT_0[self.network_type] + self.p_NW_UT_r[self.network_type] * self.bit_rate)) / 3600
+
+        # Calculate the total energy usage of the Network (NW) part
+        E_NW = E_NW_UT + self.E_NW_VP
+
+        # Calculate the total energy usage of the Video Provider (VP) part
+        E_VP = self.E_VP_0 + E_VP_Tx + self.E_VP_Rx + self.E_VP_copy + \
+                self.E_VP_dec[self.enc_type] + self.E_VP_enc[self.enc_type] + self.E_VP_store
+
+        # Calculate the total energy usage through the individual parts
+        E_total: float = np.sum(E_UT) + E_VP + E_NW
+
+        # What the E_together array represents:
+        # E_together = [
+        #   total_energy,
+        #   E_UT_Rx, E_UT_Tx, E_UT_TxRx,
+        #   E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
+        #   E_VP_dec, E_VP_enc, E_VP_store,
+        #   E_NW_UT, E_NW_VP
+        # ]
+
+        # This way of putting everything together is quite shitty.
+        # This should be improved, but we don't use it atm, so no hurry
+        # TODO: improve when we want to use this again.
+        # _E_together = np.concatenate(([E_total], E_UT,
+        #                                 [self.E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
+        #                                 E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
+        #                                 E_NW_UT, E_NW_VP]))
+
+        return E_total
