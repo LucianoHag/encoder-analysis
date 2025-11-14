@@ -93,11 +93,10 @@ class Configuration:
     def store_encoder_type(self, enc_type: EncoderType):
         # update condition: either no enc tpye stored yet or different one stored
         # self.enc_type is None or self.enc_type != enc_type
-        # early return condition: apply DeMorgan's laws to invert condition
+        # early return condition: apply DeMorgan's laws to invert above condition
         # self.enc_type is not None and self.enc_type == enc_type
         if self.enc_type is not None and self.enc_type == enc_type:
             # Nothing to update
-            print(f"Nothing to update! Stored enc_type: {self.enc_type}, new enc_type: {enc_type}")
             return
 
         # Indicate for which encoder type we're currently storing data

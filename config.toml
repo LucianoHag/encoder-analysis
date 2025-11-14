@@ -73,14 +73,15 @@ is_fixed = true
 [scenario]
 
 [[scenario.videos]] # Each [[scenario.videos]] is a video entry for this scenario
-name = "popular"    # The name of this video type on the platform
-clicks = 10e6       # The number of clicks for this video type on the platform
-amount = 10         # The amount of videos of this type present on the platform
+name = "unpopular"  # The name of this video type on the platform
+clicks = 1          # The number of clicks for this video type on the platform
+amount = 49990      # The amount of videos of this type present on the platform
 
 [[scenario.videos]]
-name = "unpopular"
-clicks = 1
-amount = 49990
+name = "popular"
+clicks = 10e6 # to match with value in paper,
+# clicks = 1e6  # to do actual correct analysis
+amount = 10
 
 # Add more video types to this scenario as following:
 # [[scenario.videos]]

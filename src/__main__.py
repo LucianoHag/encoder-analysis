@@ -1,8 +1,9 @@
 import numpy as np
 import argparse
 from pathlib import Path
-from encoding_analysis import calculate_datapoints, plot_results, scenario_analysis
+from encoding_analysis import calculate_datapoints, plot_results, scenario_analysis, crossover_analysis
 from config_parsing import TomlConfig
+from data_class import EncoderType
 
 NUM_DATAPOINTS = 32
 
@@ -52,7 +53,10 @@ def main():
     E_showAll = calculate_datapoints(x_axis)
 
     plot_results(E_showAll, x_axis, args.store_dir)
-    scenario_analysis(E_showAll)
+    scenario_analysis()
+    crossover = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY)
+    print(f"Crossover at request count: {crossover}")
+
 
 if __name__ == "__main__":
     main()

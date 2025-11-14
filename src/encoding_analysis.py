@@ -107,7 +107,7 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[n
 # With the above plan, it also allows for creating more complex scenarios
 # with many encoding types and many video popularities. Instead of hard-coding
 # the optimal solution, we can instead find it through analysis.
-def scenario_analysis(E_showAll: list[npt.NDArray[np.float64]]):
+def scenario_analysis():
     # Scenario analysis
     scenario = Scenario(TomlConfig.toml_config)
     # request_number_list = np.array([1, 10e6])
@@ -147,3 +147,59 @@ def scenario_analysis(E_showAll: list[npt.NDArray[np.float64]]):
     print("Energy if all high-energy encoder:", E_onlyHigh)
     print("Energy if all low-energy encoder:", E_onlyLow)
     print("Energy if optimized encoder:", E_optimal)
+
+
+def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
+    """
+    Find the exact crossover point from encoding a being better than
+    encoding b through a binary search.
+    """
+    config = TomlConfig.toml_config
+
+    min_val: int = 10 ** config["meta"]["views"]["min_e"]
+    max_val: int = 10 ** config["meta"]["views"]["max_e"]
+
+    # Short variable name is easiest...
+    d = Configuration(config)
+
+    d.store_encoder_type(enc_type_a)
+    a_vals = np.array([d.calculate_energy_usage(min_val), d.calculate_energy_usage(max_val)])
+
+    d.store_encoder_type(enc_type_b)
+    b_vals = np.array([d.calculate_energy_usage(min_val), d.calculate_energy_usage(max_val)])
+
+    signs = np.sign(a_vals - b_vals)
+
+    if signs[0] == signs[1]:
+        # Either no or infinite overlap, return error value
+        return -1
+
+    if signs[0] == 0:
+        return min_val
+    elif signs[1] == 0:
+        return max_val
+
+    average: int = int((min_val + max_val) / 2)
+    while min_val < max_val:
+        average = int((min_val + max_val) / 2)
+        d.store_encoder_type(enc_type_a)
+        energy_a = d.calculate_energy_usage(average)
+
+        d.store_encoder_type(enc_type_b)
+        energy_b = d.calculate_energy_usage(average)
+
+        sign = np.sign(energy_a - energy_b)
+        print(f"({sign}, {average}) ", end="")
+        if sign == 0:
+            # Energies are exactly equal, return current value!
+            return average
+        elif sign == signs[0]:
+            # move to the right, there's been no cross on the left side
+            min_val = average+1
+        elif sign == signs[1]:
+            # move to the left, there's been no cross on the right side
+            max_val = average-1
+        else:
+            assert False, "No if-statement triggered, this cannot happen!"
+    print("")
+    return average
