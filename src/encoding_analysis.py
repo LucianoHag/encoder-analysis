@@ -3,7 +3,7 @@ import numpy.typing as npt
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
-from data_class import Configuration, EncoderType, Scenario
+from data_class import Configuration, EncoderType, Scenario, EnergyOrigin
 from config_parsing import TomlConfig
 
 def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[float, np.ndarray | None]:
@@ -63,6 +63,53 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     return E_showAll
 
+
+def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[float]]]:
+    """
+    The return type seems a little odd, but I'll explain each list here.
+
+    ```
+    i = 0 -> EncoderType(0) -> EncoderType(i)
+    j = 0 -> x_axis[0] -> x_axis[j]
+    k = 0 -> EnergyOrigin(0) -> EnergyOrigin(k)
+    return_val = calculate_data_dicts(x_axis)
+    component = return_val[i][j][k]
+    ```
+    So, `i` represents a list of values of encoder types,
+    `j` represents which value on the x_axis this list is for,
+    and `k` represents which EnergyOrigin this value represents.
+
+    """
+    # Initialize list to store energy results
+    E_showAll: list[list[list[float]]] = []
+
+    # Define as `d`, as it's nice and short haha
+    d = Configuration(TomlConfig.toml_config)
+
+    # Iteration parameters
+    iter_total = len(x_axis) * len(list(EncoderType))
+    iter_nr = 0
+
+    # Loop over encoder types
+    for enc_type in EncoderType:
+        d.store_encoder_type(enc_type)
+
+        # Create an empty list for the energy values calculated in loop below
+        energy_values: list[list[float]] = list()
+
+        for device_count in x_axis:
+            energy_values.append(d.calculate_energy_components(device_count))
+
+            iter_nr += 1
+            print(f"[{"#"*iter_nr}{"."*(iter_total-iter_nr)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+
+        E_showAll.insert(enc_type, energy_values)
+
+    # Move to the next line, to continue after the iteration counter
+    print()
+
+    return E_showAll
+
 def plot_results(E_showAll: list[npt.NDArray[np.float64]],
                  x_axis: npt.NDArray[np.float64],
                  path: Path,
@@ -102,17 +149,61 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
     fig.savefig(f"{path}/energy_consumption_plot.png")
 
 
-def scenario_analysis():
+def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
+    # TODO: implement a bar-chart showing the results.
+
+    # The original graph is a log-log graph, which is needed
+    # to ensure it's readable and somewhat logical
+    # However, a log axis in a stacked bar graph is not-done.
+    #
+    # Instead, we'll make the bar graph represent percentages of the
+    # value at a given number of streams. All (stacked) bars will be
+    # the same length, but will (hopefully) show a trend of which parts
+    # dominate the energy usage as the views increase.
+
+    # At first, we don't do grouped + stacked, but instead we do
+    # only stacked to 100%.
+    values = calculate_data_lists(x_axis)
+
+    values = np.array(values[0]) # TODO: quick hack, remove!!!
+    # Left out for now!
+    # for enc_type in EncoderType:
+
+    # Transmute the list to have 3 lists of energy values
+    # for the given number of requests on the x axis
+    values_swapped = np.swapaxes(values, 0, 1)
+    # Sum the total energy for each value on the x axis
+    tot_energy = np.sum(values_swapped, axis=0)
+
+
+    fig, ax = plt.subplots()
+    bottom = np.zeros_like(list(map(lambda _: 0, values)), dtype=np.float64)
+
+    # TODO #5: fix the labels when using many datapoints
+    # For example through: https://matplotlib.org/stable/gallery/ticks/ticklabels_rotation.html
+    x_str = list(map(lambda x: "{:1.2e}".format(x), x_axis))
+
+    for num, arr in enumerate(values_swapped):
+        scaled_values = arr / tot_energy
+        ax.bar(x=x_str, height=scaled_values, label=EnergyOrigin(num).name, bottom=bottom)
+        bottom += scaled_values
+
+    ax.legend(loc="lower right")
+    ax.set_title("Energy usage stacked")
+
+    plt.savefig(f"{path}/energy_bar_graph.png")
+
+def scenario_analysis() -> None:
     # Scenario analysis
     scenario = Scenario(TomlConfig.toml_config)
     # request_number_list = np.array([1, 10e6])
     # video_count = np.array([49990, 10])
-    energy_list = []
+    energy_list: list[npt.NDArray[np.float64]] = []
 
     d = Configuration(TomlConfig.toml_config)
     for enc_type in EncoderType:
         d.store_encoder_type(enc_type)
-        energy_values = []
+        energy_values: list[float] = []
 
         for device_count in scenario.click_counts:
             energy_values.append(d.calculate_energy_usage(device_count))
@@ -122,18 +213,16 @@ def scenario_analysis():
     # Energy list is a 2d array where the value at index [i, j] represents the following
     # i: which encoder this energy usage represents
     # j: index corresponding to the video count and request number list defined above
-    energy_list = np.array(energy_list)
+    energy_array: npt.NDArray[np.float64] = np.array(energy_list)
 
-    E_onlyHigh = np.sum(energy_list[EncoderType.HIGH_ENERGY] * scenario.video_counts)
-    E_onlyLow = np.sum(energy_list[EncoderType.LOW_ENERGY] * scenario.video_counts)
+    E_onlyHigh = np.sum(energy_array[EncoderType.HIGH_ENERGY] * scenario.video_counts)
+    E_onlyLow = np.sum(energy_array[EncoderType.LOW_ENERGY] * scenario.video_counts)
 
     # Get optimal configuration:
     E_optimal = 0
     for i, count in enumerate(scenario.video_counts):
-        lowest_energy = np.min(energy_list[:, i])
+        lowest_energy = np.min(energy_array[:, i])
         E_optimal += lowest_energy * count
-
-
 
     # E_highEnc = n1clicks * perVid_1click_highEnergyEnc + n1Mioclicks * perVid_1Mioclick_highEnergyEnc
     # E_lowEnc = n1clicks * perVid_1click_lowEnergyEnc + n1Mioclicks * perVid_1Mioclick_lowEnergyEnc

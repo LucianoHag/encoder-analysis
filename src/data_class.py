@@ -22,6 +22,10 @@ class UserTerminalType(IntEnum):
     TV = 3
     DESKTOP_PC = 4
 
+class EnergyOrigin(IntEnum):
+    USER_TERMINAL = 0
+    VIDEO_PROVIDER = 1
+    NETWORK = 2
 
 # TODO #3: split up the DataStore into Configuration (e.g. independent of either encoding
 # or request count values) and EncoderVariables (or smth)
@@ -117,7 +121,7 @@ class Configuration:
         fixed = NetworkType.FIXED_NETWORK
         self.E_NW_VP = self.VP_copy_count * self.time_Rx * (self.p_NW_UT_0[fixed] + self.p_NW_UT_r[fixed] * self.bit_rate) / 3600
 
-    def calculate_energy_usage(self, device_count: int) -> float:
+    def calculate_energy_components(self, device_count: int) -> list[float]:
         # enc_type must be configured when calling this function!
         assert self.enc_type is not None, "enc_type must not be none"
 
@@ -142,26 +146,19 @@ class Configuration:
                 self.E_VP_dec[self.enc_type] + self.E_VP_enc[self.enc_type] + self.E_VP_store
 
         # Calculate the total energy usage through the individual parts
-        E_total: float = np.sum(E_UT) + E_VP + E_NW
+        # E_total: float = np.sum(E_UT) + E_VP + E_NW
 
-        # What the E_together array represents:
-        # E_together = [
-        #   total_energy,
-        #   E_UT_Rx, E_UT_Tx, E_UT_TxRx,
-        #   E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
-        #   E_VP_dec, E_VP_enc, E_VP_store,
-        #   E_NW_UT, E_NW_VP
-        # ]
+        origin_list: list[float] = list()
+        origin_list.insert(EnergyOrigin.USER_TERMINAL, np.sum(E_UT))
+        origin_list.insert(EnergyOrigin.VIDEO_PROVIDER, E_VP)
+        origin_list.insert(EnergyOrigin.NETWORK, E_NW)
 
-        # This way of putting everything together is quite shitty.
-        # This should be improved, but we don't use it atm, so no hurry
-        # TODO #5: improve when we want to use this again.
-        # _E_together = np.concatenate(([E_total], E_UT,
-        #                                 [self.E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
-        #                                 E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
-        #                                 E_NW_UT, E_NW_VP]))
+        return origin_list
 
-        return E_total
+    def calculate_energy_usage(self, device_count: int) -> float:
+        components = self.calculate_energy_components(device_count)
+        return sum(components)
+
 
 class Scenario:
 
