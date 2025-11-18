@@ -70,8 +70,6 @@ is_fixed = true
 # title = "Energy Consumption vs Number of Requests"
 
 # Specify a scenario through different videos on the platform
-[scenario]
-
 [[scenario.videos]] # Each [[scenario.videos]] is a video entry for this scenario
 name = "unpopular"  # The name of this video type on the platform
 clicks = 1          # The number of clicks for this video type on the platform

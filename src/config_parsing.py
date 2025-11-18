@@ -28,5 +28,4 @@ class TomlConfig:
 
         This is the first step into converting the TOML config into a Python class, for later use.
         """
-
-        ...
+        return False

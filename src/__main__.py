@@ -52,11 +52,11 @@ def main():
     x_axis = np.logspace(0, 7, num=args.datapoints)
     E_showAll = calculate_datapoints(x_axis)
 
-    plot_results(E_showAll, x_axis, args.store_dir)
     scenario_analysis()
-    crossover = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY)
+    crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY)
     print(f"Crossover at request count: {crossover}")
 
+    plot_results(E_showAll, x_axis, args.store_dir, np.array([crossover]))
 
 if __name__ == "__main__":
     main()

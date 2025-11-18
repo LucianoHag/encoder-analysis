@@ -24,7 +24,7 @@ def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[
     and is optional as it might not be needed
     """
 
-    # TODO: Receive a DataClass instance which should define a "enc_type"
+    # TODO: Receive a Configuration instance which should define a "enc_type"
     # function of sorts, that calculates and stores the right values for
     # the given "enc_type" (optionally just redo those calculations every time in this function)
     # Then, this function only calculates the last few values, and combines
@@ -63,10 +63,16 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     return E_showAll
 
-def plot_results(E_showAll: list[npt.NDArray[np.float64]], x_axis: npt.NDArray[np.float64], path: Path):
+def plot_results(E_showAll: list[npt.NDArray[np.float64]],
+                 x_axis: npt.NDArray[np.float64],
+                 path: Path,
+                 vlines: npt.NDArray[np.uint] = np.array([])):
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     ax = fig.subplots(1)
+
+    for line in vlines:
+        ax.axvline(line)
 
     # Plot the two lines for the high and low energy encoding
     ax.loglog(x_axis, E_showAll[EncoderType.HIGH_ENERGY], label='High Energy Encoder', linewidth=1.5)
@@ -189,7 +195,7 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
         energy_b = d.calculate_energy_usage(average)
 
         sign = np.sign(energy_a - energy_b)
-        print(f"({sign}, {average}) ", end="")
+        # print(f"({sign}, {average}) ", end="")
         if sign == 0:
             # Energies are exactly equal, return current value!
             return average
@@ -201,5 +207,5 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
             max_val = average-1
         else:
             assert False, "No if-statement triggered, this cannot happen!"
-    print("")
+    # print("")
     return average

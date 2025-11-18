@@ -88,7 +88,7 @@ class Configuration:
         self.p_NW_UT_r = np.array(nw_ut_power["rate"], dtype=np.float64)  # Power usage in W/Mbps
         self.network_type = NetworkType.FIXED_NETWORK
 
-        self.enc_type = None
+        self.enc_type: None | EncoderType = None
 
     def store_encoder_type(self, enc_type: EncoderType):
         # update condition: either no enc tpye stored yet or different one stored
@@ -103,8 +103,6 @@ class Configuration:
         self.enc_type = enc_type
 
         self.bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
-        # TODO: store all date from the outer loop in here, everything
-        # that's commented out below:
 
         self.B_r = self.bit_rate * self.time_Rx / 8 # TODO: Seems to be how many bytes are received
 
@@ -120,9 +118,6 @@ class Configuration:
         self.E_NW_VP = self.VP_copy_count * self.time_Rx * (self.p_NW_UT_0[fixed] + self.p_NW_UT_r[fixed] * self.bit_rate) / 3600
 
     def calculate_energy_usage(self, device_count: int) -> float:
-        # TODO: maybe calculate the energy usage here instead of in
-        # `encoding_analysis.py`? This class already has all data lol
-
         # enc_type must be configured when calling this function!
         assert self.enc_type is not None, "enc_type must not be none"
 
