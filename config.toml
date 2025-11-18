@@ -33,7 +33,7 @@ bit_rate = 32     # Mb/s
 power_enc = 90000 # in W
 power_dec = 24.42 # in W
 
-# TODO: make the user terminal types configurable...
+# TODO #2: make the user terminal types configurable...
 [ut]
 # Indices in the arrays represent the following User Terminals:
 # 1: Smartphone, 2: Tablet, 3: Laptop, 4: TV, 5: Desktop PC

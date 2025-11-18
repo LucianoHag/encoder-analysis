@@ -24,7 +24,7 @@ class TomlConfig:
     @classmethod
     def validate_config(cls, config: dict[str, Any]) -> bool:
         """
-        TODO! Make sure the config is valid & contains at least the parameters we need.
+        TODO #1: Make sure the config is valid & contains at least the parameters we need.
 
         This is the first step into converting the TOML config into a Python class, for later use.
         """

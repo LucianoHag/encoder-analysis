@@ -8,7 +8,7 @@ from config_parsing import TomlConfig
 
 def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[float, np.ndarray | None]:
     """
-    TODO!
+    TODO #3: Move this to a newly made EncoderState class or similar
 
     Calculate the energy usage of the video streaming chain based on which encoding is used,
     and the number of requests made for this specific video.
@@ -24,7 +24,7 @@ def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[
     and is optional as it might not be needed
     """
 
-    # TODO: Receive a Configuration instance which should define a "enc_type"
+    # TODO #3: Receive a Configuration instance which should define a "enc_type"
     # function of sorts, that calculates and stores the right values for
     # the given "enc_type" (optionally just redo those calculations every time in this function)
     # Then, this function only calculates the last few values, and combines
@@ -102,17 +102,6 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
     fig.savefig(f"{path}/energy_consumption_plot.png")
 
 
-# TODO: This function contains a bug: index -1 is 10m clicks, not 1m clicks
-# However, the authors have made the same error, so changing it will make
-# the two not match up anymore. Somehow we should handle this
-#
-# The current plan for fixing this is to make this function independent of
-# the `E_showAll` array, instead relying on `calculate_energy_usage` with a
-# direct number of views and an encoder type.
-#
-# With the above plan, it also allows for creating more complex scenarios
-# with many encoding types and many video popularities. Instead of hard-coding
-# the optimal solution, we can instead find it through analysis.
 def scenario_analysis():
     # Scenario analysis
     scenario = Scenario(TomlConfig.toml_config)

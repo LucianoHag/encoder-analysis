@@ -5,7 +5,7 @@ from typing import Any
 ## Enum definitions
 
 class EncoderType(IntEnum):
-    # TODO: make generic through the enum functional API:
+    # TODO #2: make generic through the enum functional API:
     # https://docs.python.org/3/howto/enum.html#functional-api
     LOW_ENERGY = 0
     HIGH_ENERGY = 1
@@ -15,7 +15,7 @@ class NetworkType(IntEnum):
     MOBILE_NETWORK = 1
 
 class UserTerminalType(IntEnum):
-    # TODO: make configurable as well
+    # TODO #2: make configurable as well
     SMARTPHONE = 0
     TABLET = 1
     LAPTOP = 2
@@ -23,7 +23,7 @@ class UserTerminalType(IntEnum):
     DESKTOP_PC = 4
 
 
-# TODO: split up the DataStore into Configuration (e.g. independent of either encoding
+# TODO #3: split up the DataStore into Configuration (e.g. independent of either encoding
 # or request count values) and EncoderVariables (or smth)
 class Configuration:
 
@@ -76,7 +76,7 @@ class Configuration:
         self.e_VP_Rx = vp_energy["Rx"]        # Wh per MB
         self.e_VP_Tx = vp_energy["Tx"]        # Wh per MB
 
-        self.E_VP_0 = 0.0 # TODO: this seems to nullify the calculation later below...
+        self.E_VP_0 = 0.0 # TODO #4: this seems to nullify the calculation later below...
         # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
         self.E_VP_0 = self.eta_VP * self.server_count * self.E_VP_0
 
@@ -104,9 +104,9 @@ class Configuration:
 
         self.bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
 
-        self.B_r = self.bit_rate * self.time_Rx / 8 # TODO: Seems to be how many bytes are received
+        self.B_r = self.bit_rate * self.time_Rx / 8 # TODO #4: Seems to be how many bytes are received
 
-        # TODO: figure out what's being calculated here
+        # TODO #4: figure out what's being calculated here
         self.E_VP_Rx = self.eta_VP * self.VP_Rx_count * self.bit_rate * self.time_Tx / 8 * self.e_VP_Tx
         self.E_VP_copy = self.eta_VP * self.VP_copy_count * self.B_r * self.e_VP_Tx
         self.E_VP_dec = self.eta_VP * self.VP_trans_count * self.time_Tx * self.p_VP_dec / 3600
@@ -128,7 +128,7 @@ class Configuration:
 
         # VP calculations
         VP_Tx_count = np.sum(device_count * self.UT_Rx_count)
-        # TODO: figure out what's calculated here
+        # TODO #4: figure out what's calculated here
         E_VP_Tx = self.eta_VP * VP_Tx_count * self.B_r * self.e_VP_Rx
 
         E_NW_UT = np.sum(device_count * (self.UT_Rx_count * self.time_Rx + self.UT_Tx_count * self.time_Tx + self.UT_Tx_Rx_count * self.time_Tx_Rx) *
@@ -155,7 +155,7 @@ class Configuration:
 
         # This way of putting everything together is quite shitty.
         # This should be improved, but we don't use it atm, so no hurry
-        # TODO: improve when we want to use this again.
+        # TODO #5: improve when we want to use this again.
         # _E_together = np.concatenate(([E_total], E_UT,
         #                                 [self.E_VP_0, E_VP_Tx, E_VP_Rx, E_VP_copy,
         #                                 E_VP_dec[enc_type], E_VP_enc[enc_type], E_VP_store,
