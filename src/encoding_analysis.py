@@ -150,8 +150,22 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
 
 
 def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
-    # TODO: implement a bar-chart showing the results.
+    """
+    This function plots a bar graph for the given values on the x axis.
 
+    It divides the energy usage up into three parts, what we consider to be the
+    main origins of energy usage:
+
+    1. User terminals/User devices
+    2. Video providers/data centers
+    3. Network
+
+    The bar chart shows how much % of the total energy use comes from
+    a given origin. This is because the other graph is a log-log graph,
+    but that is infeasible for a stacked bar chart, as the lower parts
+    will look over-represented, and the upper parts will look under-
+    represented.
+    """
     # The original graph is a log-log graph, which is needed
     # to ensure it's readable and somewhat logical
     # However, a log axis in a stacked bar graph is not-done.
@@ -161,37 +175,50 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
     # the same length, but will (hopefully) show a trend of which parts
     # dominate the energy usage as the views increase.
 
-    # At first, we don't do grouped + stacked, but instead we do
-    # only stacked to 100%.
-    values = calculate_data_lists(x_axis)
+    # Get the energy usage statistics for this X axis
+    values_full = calculate_data_lists(x_axis)
 
-    values = np.array(values[0]) # TODO: quick hack, remove!!!
-    # Left out for now!
-    # for enc_type in EncoderType:
+    # Create a matplotlib figure for plotting
+    fig_width = 4 + 4*len(EncoderType)
+    fig = plt.figure(figsize=(fig_width, 6))
+    axs = fig.subplots(1, len(values_full))
 
-    # Transmute the list to have 3 lists of energy values
-    # for the given number of requests on the x axis
-    values_swapped = np.swapaxes(values, 0, 1)
-    # Sum the total energy for each value on the x axis
-    tot_energy = np.sum(values_swapped, axis=0)
+    # Loop through the values_full array, each entry
+    # in this full list represents the energy usages
+    # for different EncoderType's
+    for i, values in enumerate(values_full):
+        values = np.array(values)
+        ax = axs[i]
 
+        # Transmute the list to have 3 lists of energy values
+        # for the given number of requests on the x axis
+        values_swapped = np.swapaxes(values, 0, 1)
+        # Sum the total energy for each value on the x axis
+        tot_energy = np.sum(values_swapped, axis=0)
 
-    fig, ax = plt.subplots()
-    bottom = np.zeros_like(list(map(lambda _: 0, values)), dtype=np.float64)
+        bottom = np.zeros(len(values), dtype=np.float64)
 
-    # TODO #5: fix the labels when using many datapoints
-    # For example through: https://matplotlib.org/stable/gallery/ticks/ticklabels_rotation.html
-    x_str = list(map(lambda x: "{:1.2e}".format(x), x_axis))
+        # TODO #6: Fix the formatting on the x axis, with many datapoints
+        # it's basically unreadable in this way...
+        x_str = list(map(lambda x: "{:1.1e}".format(x), x_axis))
 
-    for num, arr in enumerate(values_swapped):
-        scaled_values = arr / tot_energy
-        ax.bar(x=x_str, height=scaled_values, label=EnergyOrigin(num).name, bottom=bottom)
-        bottom += scaled_values
+        for num, arr in enumerate(values_swapped):
+            scaled_values = (arr / tot_energy) * 100
+            ax.bar(x=x_str, height=scaled_values, label=EnergyOrigin(num).name, bottom=bottom)
+            bottom += scaled_values
 
-    ax.legend(loc="lower right")
-    ax.set_title("Energy usage stacked")
+        # An attempt at doing proper x axis labelling...
+        # ax.xaxis.set_major_locator(mticker.LogLocator())
+        # ax.xaxis.set_major_formatter(mticker.LogFormatterExponent())
 
-    plt.savefig(f"{path}/energy_bar_graph.png")
+        ax.tick_params("x", rotation=45) # Rotate the x labels so they are non-overlapping
+        ax.grid(True, which="major", axis="y") # Add a grid to the y axis
+        ax.set_axisbelow(True) # Make sure grid is behind the bars of the bar graph
+
+        ax.legend(loc="lower right")
+        ax.set_title(f"Energy of Encoding {EncoderType(i).name}")
+
+    fig.savefig(f"{path}/energy_bar_graph.png")
 
 def scenario_analysis() -> None:
     # Scenario analysis
@@ -254,11 +281,13 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
 
     signs = np.sign(a_vals - b_vals)
 
+    # Check some early return conditions:
+    # No overlap present, or overlap at
+    # the highest or lowest value
     if signs[0] == signs[1]:
         # Either no or infinite overlap, return error value
         return -1
-
-    if signs[0] == 0:
+    elif signs[0] == 0:
         return min_val
     elif signs[1] == 0:
         return max_val
