@@ -1,7 +1,7 @@
 import numpy as np
 import argparse
 from pathlib import Path
-from encoding_analysis import calculate_datapoints, plot_results, scenario_analysis, crossover_analysis
+from encoding_analysis import calculate_datapoints, plot_results, scenario_analysis, crossover_analysis, bar_chart_results
 from config_parsing import TomlConfig
 from data_class import EncoderType
 
@@ -57,6 +57,8 @@ def main():
     print(f"Crossover at request count: {crossover}")
 
     plot_results(E_showAll, x_axis, args.store_dir, np.array([crossover]))
+
+    bar_chart_results(x_axis, args.store_dir)
 
 if __name__ == "__main__":
     main()
