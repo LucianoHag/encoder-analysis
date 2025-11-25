@@ -119,7 +119,8 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
     ax = fig.subplots(1)
 
     for line in vlines:
-        ax.axvline(line)
+        if line > 0:
+            ax.axvline(line)
 
     # Plot the two lines for the high and low energy encoding
     ax.loglog(x_axis, E_showAll[EncoderType.HIGH_ENERGY], label='High Energy Encoder', linewidth=1.5)
@@ -131,7 +132,9 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
     ax.grid(False, which="minor", axis="x")
 
     # Limit the view on the x axis
-    ax.set_xlim(10 ** 0, 10 ** 7)
+    min_lim = 10 ** TomlConfig.toml_config["meta"]["views"]["min_e"]
+    max_lim = 10 ** TomlConfig.toml_config["meta"]["views"]["max_e"]
+    ax.set_xlim(min_lim, max_lim)
 
     # Format the ticks on both the x and y axis
     ax.yaxis.set_major_formatter(mticker.EngFormatter("Wh"))
@@ -186,8 +189,8 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
     # Loop through the values_full array, each entry
     # in this full list represents the energy usages
     # for different EncoderType's
-    for i, values in enumerate(values_full):
-        values = np.array(values)
+    for i, vals in enumerate(values_full):
+        values = np.array(vals)
         ax = axs[i]
 
         # Transmute the list to have 3 lists of energy values

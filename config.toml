@@ -8,17 +8,15 @@ datapoints = 8
 image_path = "./images/"
 # Below values can be used in np.logspace for customization!
 views.min_e = 0 # Minimum video views exponent
-views.max_e = 8 # Maximum video views exponent
+views.max_e = 7 # Maximum video views exponent
 
 [video]
 time_Rx = 7200 # Amount of time streams are received, in s
 time_Tx = 7200 # Amount of time streams are sent, in s
-# Currently unused
+# `time_Tx_Rx` is currently unused
 time_Tx_Rx = 0 # Amount of time streams are sent & received, in s
 high_energy.bit_rate = 32 # Bit rate for high encoding energy, in Mb/s
 low_energy.bit_rate  = 80 # Bit rate for low encoding energy, in Mb/s
-# index_transcoder_high = 2
-# index_transcoder_low = 1
 
 # Dynamically specify a list of encoders (not yet supported...)
 [[encoders]]

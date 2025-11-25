@@ -47,9 +47,9 @@ def main():
         print("Some argument was invalid. Please double check your arguments and try again!")
         return
 
-    _config = TomlConfig.load_config(args.config_file)
+    config = TomlConfig.load_config(args.config_file)
 
-    x_axis = np.logspace(0, 7, num=args.datapoints)
+    x_axis = np.logspace(config["meta"]["views"]["min_e"], config["meta"]["views"]["max_e"], num=args.datapoints)
     E_showAll = calculate_datapoints(x_axis)
 
     scenario_analysis()

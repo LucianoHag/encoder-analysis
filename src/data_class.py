@@ -71,7 +71,7 @@ class Configuration:
         self.VP_store_count = self.VP_copy_count + self.VP_trans_count
 
         # VP encoding/decoding power parameters
-        self.p_VP_enc = np.array(vp["power"]["enc"], dtype=np.float64)    # in W
+        self.p_VP_enc = np.array(vp["power"]["enc"], dtype=np.float64)  # in W
         self.p_VP_dec = np.array(vp["power"]["dec"], dtype=np.float64)  # in W
 
         # VP energy usage rates parameters
