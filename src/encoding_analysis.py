@@ -186,6 +186,11 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
     fig = plt.figure(figsize=(fig_width, 6))
     axs = fig.subplots(1, len(values_full))
 
+    diff = np.diff(x_axis)
+    # We trim the x axis to throw away the last value,
+    # this is because the bar chart has n-1 spaces to fill
+    trimmed_x = x_axis[:-1]
+
     # Loop through the values_full array, each entry
     # in this full list represents the energy usages
     # for different EncoderType's
@@ -197,24 +202,18 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
         # for the given number of requests on the x axis
         values_swapped = np.swapaxes(values, 0, 1)
         # Sum the total energy for each value on the x axis
-        tot_energy = np.sum(values_swapped, axis=0)
+        tot_energy = np.sum(values_swapped, axis=0)[:-1]
 
-        bottom = np.zeros(len(values), dtype=np.float64)
-
-        # TODO #6: Fix the formatting on the x axis, with many datapoints
-        # it's basically unreadable in this way...
-        x_str = list(map(lambda x: "{:1.1e}".format(x), x_axis))
+        bottom = np.zeros(len(values)-1, dtype=np.float64)
 
         for num, arr in enumerate(values_swapped):
-            scaled_values = (arr / tot_energy) * 100
-            ax.bar(x=x_str, height=scaled_values, label=EnergyOrigin(num).name, bottom=bottom)
+            scaled_values = (arr[:-1] / tot_energy) * 100
+            ax.bar(x=trimmed_x, height=scaled_values, width=diff, label=EnergyOrigin(num).name, bottom=bottom, align="edge")
             bottom += scaled_values
 
-        # An attempt at doing proper x axis labelling...
-        # ax.xaxis.set_major_locator(mticker.LogLocator())
-        # ax.xaxis.set_major_formatter(mticker.LogFormatterExponent())
+        ax.set_xscale("log") # Make sure the x axis is a log scale
+        ax.xaxis.set_major_formatter(mticker.EngFormatter("")) # Use the same ticks as the other graph
 
-        ax.tick_params("x", rotation=45) # Rotate the x labels so they are non-overlapping
         ax.grid(True, which="major", axis="y") # Add a grid to the y axis
         ax.set_axisbelow(True) # Make sure grid is behind the bars of the bar graph
 
