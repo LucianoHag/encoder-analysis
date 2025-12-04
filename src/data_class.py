@@ -48,9 +48,9 @@ class Configuration:
         # UT parameters: how many devices of device type = index
         # are receiving, sending or sending and receiving
         ut = config["ut"]
-        self.UT_Rx_count = np.array(ut["Rx_count"], dtype=np.uint32)
-        self.UT_Tx_count = np.array(ut["Tx_count"], dtype=np.uint32)
-        self.UT_Tx_Rx_count = np.array(ut["Tx_Rx_count"], dtype=np.uint32)
+        self.UT_Rx_count = np.array(ut["Rx_count"], dtype=np.uint64)
+        self.UT_Tx_count = np.array(ut["Tx_count"], dtype=np.uint64)
+        self.UT_Tx_Rx_count = np.array(ut["Tx_Rx_count"], dtype=np.uint64)
 
         # Energy parameters for User Terminals (UT's)
         # List contains power usage info for the following device types:

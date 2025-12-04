@@ -54,7 +54,8 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
             energy_values.append(d.calculate_energy_usage(device_count))
 
             iter_nr += 1
-            print(f"[{"#"*iter_nr}{"."*(iter_total-iter_nr)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+            iter_percentage = int(iter_nr/iter_total * 100)
+            print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
 
         E_showAll.insert(enc_type, np.array(energy_values, dtype=np.float64))
 
@@ -101,7 +102,8 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[floa
             energy_values.append(d.calculate_energy_components(device_count))
 
             iter_nr += 1
-            print(f"[{"#"*iter_nr}{"."*(iter_total-iter_nr)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+            iter_percentage = int(iter_nr/iter_total * 100)
+            print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
 
         E_showAll.insert(enc_type, energy_values)
 
@@ -294,9 +296,9 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
     elif signs[1] == 0:
         return max_val
 
-    average: int = int((min_val + max_val) / 2)
-    while min_val < max_val:
-        average = int((min_val + max_val) / 2)
+    average: int = round((min_val + max_val) / 2)
+    while min_val <= max_val:
+        average = round((min_val + max_val) / 2)
         d.store_encoder_type(enc_type_a)
         energy_a = d.calculate_energy_usage(average)
 
