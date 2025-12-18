@@ -224,6 +224,95 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
 
     fig.savefig(f"{path}/energy_bar_graph.png")
 
+def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path):
+    # Plot results
+    fig = plt.figure(figsize=(8, 6))
+    axl = fig.subplots(1)
+
+    axis_length = len(time_intensity)
+    x_axis = np.arange(axis_length) + 1
+
+    print(f"request distr before: {request_distr}")
+
+    sum_distr = np.sum(request_distr)
+    print(f"Distr sum {sum_distr}")
+    request_distr = request_distr / sum_distr * 100
+
+    print(f"request distr after: {request_distr}")
+
+    # Plot the time intensity on the left side of the graph
+    axl.plot(x_axis, time_intensity, label='Time Intensity', linewidth=1.5, color="tab:blue")
+    axl.set_ylabel("Carbon intensity (gCO2eq/kWh)", color="tab:blue")
+    axl.tick_params(axis='y', labelcolor="tab:blue")
+
+    # Create the right y-axis
+    axr = axl.twinx()
+
+    axr.plot(x_axis, request_distr, label='Request Distribution', linewidth=1.5, color="tab:red")
+    axr.set_ylabel('Distribution of requests over time (%)', color="tab:red")
+    axr.tick_params(axis='y', labelcolor="tab:red")
+
+    # Set the grid lines on both axes, but remove the minor
+    # grid lines for the x axis
+    axl.grid(True, which='major', axis="x")
+    # ax.grid(False, which="minor", axis="x")
+
+    # Set the labels for both axes
+    axl.set_xlabel('Hour of the day')
+
+    # Set a legend and a title
+    # ax.legend(loc='upper left')
+    axl.set_title('Time-plot')
+
+    # Save the figure to the file system
+    fig.savefig(f"{path}/time_plot.png")
+
+def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path):
+    # Plot results
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.subplots(1)
+
+    sum_distr = np.sum(request_distr)
+    print(f"Distr sum {sum_distr}")
+    # Normalize the request distribution
+    request_distr = request_distr / sum_distr
+    avg_emissions = sum(request_distr * time_intensity)
+
+    print(f"Avg emissions: {avg_emissions} gCO2eq")
+
+    points = calculate_datapoints(x_axis)
+    for i, _arr in enumerate(points):
+        points[i] *= avg_emissions
+
+    # Plot the two lines for the high and low energy encoding
+    ax.loglog(x_axis, points[EncoderType.HIGH_ENERGY], label='High Energy Encoder', linewidth=1.5)
+    ax.loglog(x_axis, points[EncoderType.LOW_ENERGY], label='Low Energy Encoder', linewidth=1.5)
+
+    # Set the grid lines on both axes, but remove the minor
+    # grid lines for the x axis
+    ax.grid(True, which='both')
+    ax.grid(False, which="minor", axis="x")
+
+    # Limit the view on the x axis
+    min_lim = 10 ** TomlConfig.toml_config["meta"]["views"]["min_e"]
+    max_lim = 10 ** TomlConfig.toml_config["meta"]["views"]["max_e"]
+    ax.set_xlim(min_lim, max_lim)
+
+    # Format the ticks on both the x and y axis
+    ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
+    ax.xaxis.set_major_formatter(mticker.EngFormatter(""))
+
+    # Set the labels for both axes
+    ax.set_xlabel('Number of requests')
+    ax.set_ylabel('Yearly carbon emissions')
+
+    # Set a legend and a title
+    ax.legend(loc='upper left')
+    ax.set_title('Emissions vs Number of Requests')
+
+    # Save the figure to the file system
+    fig.savefig(f"{path}/emissions_plot.png")
+
 def scenario_analysis() -> None:
     # Scenario analysis
     scenario = Scenario(TomlConfig.toml_config)

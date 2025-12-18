@@ -95,7 +95,7 @@ class Configuration:
         self.enc_type: None | EncoderType = None
 
     def store_encoder_type(self, enc_type: EncoderType):
-        # update condition: either no enc tpye stored yet or different one stored
+        # update condition: either no enc type stored yet or different one stored
         # self.enc_type is None or self.enc_type != enc_type
         # early return condition: apply DeMorgan's laws to invert above condition
         # self.enc_type is not None and self.enc_type == enc_type
@@ -159,6 +159,28 @@ class Configuration:
         components = self.calculate_energy_components(device_count)
         return sum(components)
 
+    def calculate_emissions(self, device_count: int, energy_intensity: float) -> float:
+        energy = self.calculate_energy_usage(device_count)
+        return energy * energy_intensity
+
+    def parse_energy_usages(self):
+        # TODO #11
+        # Parse the energy usages .csv file from electricity maps using the pandas library:
+        # frame = pd.read_csv("./data/NL_2024_hourly.csv", parse_dates=[0], usecols=[0,4,5,6,7], index_col=0)
+        # (maybe switch out usecols to names as opposed to indices...)
+        # Then, do something with it... Dunno what exactly though
+
+        # For example, index as such:
+        # sub_frame = frame[np.datetime64('2024-01-01'):np.datetime64('2024-01-02')]
+        # Then filter out the last value (range is inclusive on both sides!!)
+        # sub_frame = sub_frame.iloc[:-1, :] OR sub_frame.truncate(after=np.datetime('2024-01-02'))
+
+        # With this dataframe, you can index a specific date tin the following manner:
+        # row = sub_frame.loc[np.datetime64('2024-01-01 13:30:15', 'h')]
+        # Here, the 'h' in the np.datetime64 constructor ensures the time is rounded down to the nearest hour,
+        # to ensure there's an entry present in the dataframe for that hour.
+
+        pass
 
 class Scenario:
 
