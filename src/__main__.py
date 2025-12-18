@@ -2,8 +2,9 @@ import numpy as np
 import argparse
 from pathlib import Path
 from encoding_analysis import *
-from config_parsing import TomlConfig
+from config_parsing import TomlConfig, IntensityConfig
 from data_class import EncoderType
+from datetime import datetime, timedelta
 
 NUM_DATAPOINTS = 32
 
@@ -60,8 +61,15 @@ def main():
 
     bar_chart_results(x_axis, args.store_dir)
 
-    time_intensity = np.array(config["time"]["intensity"])
-    request_distr = np.array(config["time"]["request_perc"])
+    intensity = IntensityConfig(Path("./data/NL_2024_hourly.csv"))
+
+    intensity_date = datetime(2024, 7, 14)
+    intensity_end = intensity_date + timedelta(days=1)
+
+    time_intensity = intensity.get_intensity_range(intensity_date, intensity_end)
+    print(f"time intensity = {time_intensity}")
+
+    request_distr = np.array(config["scenario"]["request_perc"])
     plot_time(time_intensity, request_distr, args.store_dir)
 
     plot_emissions(x_axis, time_intensity, request_distr, args.store_dir)
