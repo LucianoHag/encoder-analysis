@@ -61,9 +61,17 @@ def main():
 
     bar_chart_results(x_axis, args.store_dir)
 
-    intensity = IntensityConfig(Path("./data/NL_2024_hourly.csv"))
+    intensity_path: Path = Path("./data/NL_2024_hourly.csv")
 
-    intensity_date = datetime(2024, 7, 14)
+    # Only do the carbon intensity calculation if the data is downloaded
+    if not intensity_path.exists():
+        print("Couldn't find the emission data .csv file, so no carbon intensity calculation is performed.")
+        print("If you want to calculate carbon intensity, make sure to put hourly data into `./data/NL_2024_hourly.csv`.")
+        return
+
+    intensity = IntensityConfig(intensity_path)
+
+    intensity_date = datetime(2024, 12, 14)
     intensity_end = intensity_date + timedelta(days=1)
 
     time_intensity = intensity.get_intensity_range(intensity_date, intensity_end)

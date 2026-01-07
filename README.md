@@ -20,6 +20,14 @@ python3 -m venv path/to/venv
 
 After running the command above, activate the venv through running either `source path/to/venv/bin/activate` for bash/zsh environments, and `path\to\venv\Scripts\activate` for Windows environments. Then, you can install the requirements using the first command, and enjoy the packages being installed in a sandboxed environment.
 
+### Carbon emissions calculations
+
+The program is also able to do calculations of the carbon emissions of video streaming. For this, it's required to have a `.csv` file of the hourly carbon intensity of the electricity grid you want to calculate the carbon emissions for.
+
+One source of this info is the website [electricitymaps.com](https://app.electricitymaps.com/datasets?zone=NL), where you can find such datasets. The program for now assumes you use the hourly intensity of the Dutch electricity grid in 2024 (filename: `NL_2024_hourly.csv`).
+
+If this data is not provided, the program will skip this calculation and leave it at simply calculating the electricity usage of video streaming.
+
 ## Usage
 
 The program can be run through the following command from the root of the project:
