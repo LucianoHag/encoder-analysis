@@ -6,6 +6,7 @@
 # print progress bar? Print variables? etc.
 datapoints = 8
 image_path = "./images/"
+emission_data_path = "./data/NL_2024_hourly.csv"
 # Below values can be used in np.logspace for customization!
 views.min_e = 0 # Minimum video views exponent
 views.max_e = 7 # Maximum video views exponent
@@ -85,3 +86,27 @@ amount = 10
 # clicks = 10_000
 # amount = 100
 
+[scenario]
+# What percentage of requests comes from which hour of the day
+# Index 0 -> 00:00 - 01:00, Index 1 -> 01:00 - 02:00, etc.
+# request_perc = [12.5, 0.0, 0.0, 4.1666, 4.1666, 4.1666,
+#                 4.166, 4.1666, 4.1666, 4.1666, 4.1666, 4.1666,
+#                 4.166, 4.1666, 4.1666, 4.1666, 4.1666, 4.1666,
+#                 4.166, 4.1666, 4.1666, 4.1666, 4.1666, 4.1666,]
+# request_perc = [4.166, 4.166, 4.166, 4.166, 4.166, 4.166,
+#                 4.166, 4.166, 4.166, 4.166, 4.166, 4.166,
+#                 4.166, 4.166, 4.166, 4.166, 4.166, 4.166,
+#                 4.166, 4.166, 4.166, 4.166, 4.166, 4.166,]
+request_perc = [3, 0, 0, 1, 1, 1,
+                1, 1, 1, 1, 1, 1,
+                1, 1, 1, 1, 1, 1,
+                1, 1, 1, 1, 1, 1,]
+# request_perc = [0, 0, 0, 0, 0, 0,
+#                 0, 0, 0, 0, 0, 0,
+#                 1, 0, 0, 0, 0, 0,
+#                 0, 0, 0, 0, 0, 0,]
+
+[scenario.date]
+year = 2024
+month = 7
+day = 14

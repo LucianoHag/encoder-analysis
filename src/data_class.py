@@ -95,7 +95,7 @@ class Configuration:
         self.enc_type: None | EncoderType = None
 
     def store_encoder_type(self, enc_type: EncoderType):
-        # update condition: either no enc tpye stored yet or different one stored
+        # update condition: either no enc type stored yet or different one stored
         # self.enc_type is None or self.enc_type != enc_type
         # early return condition: apply DeMorgan's laws to invert above condition
         # self.enc_type is not None and self.enc_type == enc_type
@@ -159,6 +159,9 @@ class Configuration:
         components = self.calculate_energy_components(device_count)
         return sum(components)
 
+    def calculate_emissions(self, device_count: int, energy_intensity: float) -> float:
+        energy = self.calculate_energy_usage(device_count)
+        return energy * energy_intensity
 
 class Scenario:
 

@@ -1,9 +1,10 @@
 import numpy as np
 import argparse
 from pathlib import Path
-from encoding_analysis import calculate_datapoints, plot_results, scenario_analysis, crossover_analysis, bar_chart_results
-from config_parsing import TomlConfig
+from encoding_analysis import *
+from config_parsing import TomlConfig, IntensityConfig
 from data_class import EncoderType
+from datetime import datetime, timedelta
 
 NUM_DATAPOINTS = 32
 
@@ -59,6 +60,28 @@ def main():
     plot_results(E_showAll, x_axis, args.store_dir, np.array([crossover]))
 
     bar_chart_results(x_axis, args.store_dir)
+
+    intensity_path: Path = Path(config["meta"]["emission_data_path"])
+
+    # Only do the carbon intensity calculation if the data is downloaded
+    if not intensity_path.exists():
+        print("Couldn't find the emission data .csv file, so no carbon intensity calculation is performed.")
+        print("If you want to calculate carbon intensity, make sure to put hourly data into `./data/NL_2024_hourly.csv`.")
+        return
+
+    intensity = IntensityConfig(intensity_path)
+
+    config_date = config["scenario"]["date"]
+    intensity_date = datetime(config_date["year"], config_date["month"], config_date["day"])
+    intensity_end = intensity_date + timedelta(days=1)
+
+    time_intensity = intensity.get_intensity_range(intensity_date, intensity_end)
+    # print(f"time intensity = {time_intensity}")
+
+    request_distr = np.array(config["scenario"]["request_perc"])
+    plot_time(time_intensity, request_distr, args.store_dir)
+
+    plot_emissions(x_axis, time_intensity, request_distr, args.store_dir)
 
 if __name__ == "__main__":
     main()
