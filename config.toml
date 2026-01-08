@@ -6,6 +6,7 @@
 # print progress bar? Print variables? etc.
 datapoints = 8
 image_path = "./images/"
+emission_data_path = "./data/NL_2024_hourly.csv"
 # Below values can be used in np.logspace for customization!
 views.min_e = 0 # Minimum video views exponent
 views.max_e = 7 # Maximum video views exponent
@@ -104,3 +105,8 @@ request_perc = [3, 0, 0, 1, 1, 1,
 #                 0, 0, 0, 0, 0, 0,
 #                 1, 0, 0, 0, 0, 0,
 #                 0, 0, 0, 0, 0, 0,]
+
+[scenario.date]
+year = 2024
+month = 7
+day = 14

@@ -232,13 +232,13 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     axis_length = len(time_intensity)
     x_axis = np.arange(axis_length) + 1
 
-    print(f"request distr before: {request_distr}")
+    # print(f"request distr before: {request_distr}")
 
     sum_distr = np.sum(request_distr)
-    print(f"Distr sum {sum_distr}")
+    # print(f"Distr sum {sum_distr}")
     request_distr = request_distr / sum_distr * 100
 
-    print(f"request distr after: {request_distr}")
+    # print(f"request distr after: {request_distr}")
 
     # Plot the time intensity on the left side of the graph
     axl.plot(x_axis, time_intensity, label='Time Intensity', linewidth=1.5, color="tab:blue")
@@ -273,7 +273,7 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
     ax = fig.subplots(1)
 
     sum_distr = np.sum(request_distr)
-    print(f"Distr sum {sum_distr}")
+    # print(f"Distr sum {sum_distr}")
     # Normalize the request distribution
     request_distr = request_distr / sum_distr
     avg_emissions = sum(request_distr * time_intensity)
