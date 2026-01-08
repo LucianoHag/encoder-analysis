@@ -298,6 +298,12 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
     max_lim = 10 ** TomlConfig.toml_config["meta"]["views"]["max_e"]
     ax.set_xlim(min_lim, max_lim)
 
+    # Ensure the y-axis is fixed for fair comparisons
+    # Otherwise, the y-axis will just shift, making comparisons difficult
+    min_lim = 10 ** 5
+    max_lim = 5 * 10 ** 12
+    ax.set_ylim(min_lim, max_lim)
+
     # Format the ticks on both the x and y axis
     ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
     ax.xaxis.set_major_formatter(mticker.EngFormatter(""))
