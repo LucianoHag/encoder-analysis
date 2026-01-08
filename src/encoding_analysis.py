@@ -187,6 +187,9 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
     fig_width = 4 + 4*len(EncoderType)
     fig = plt.figure(figsize=(fig_width, 6))
     axs = fig.subplots(1, len(values_full))
+    # fig_height = 4 + 4*len(EncoderType)
+    # fig = plt.figure(figsize=(6, fig_height))
+    # axs = fig.subplots(len(values_full), 1)
 
     diff = np.diff(x_axis)
     # We trim the x axis to throw away the last value,
@@ -198,30 +201,45 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
     # for different EncoderType's
     for i, vals in enumerate(values_full):
         values = np.array(vals)
-        ax = axs[i]
+        axl = axs[i]
+        axr = axl.twinx()
+
 
         # Transmute the list to have 3 lists of energy values
         # for the given number of requests on the x axis
         values_swapped = np.swapaxes(values, 0, 1)
+
         # Sum the total energy for each value on the x axis
-        tot_energy = np.sum(values_swapped, axis=0)[:-1]
+        tot_energy = np.sum(values_swapped, axis=0)
+
+        # Plot the energy usage on the right side of the plot
+        axr.semilogy(x_axis, tot_energy, linewidth=1.5, c='tab:red')
+        axr.set_ylim(10 ** 3, 10 ** 10)
+        axr.tick_params(axis='y', labelcolor="tab:red")
+        axr.set_ylabel("Energy usage (Wh)", c="tab:red")
+
+        # Trim the total energy so it can fit in the bar-chart properly
+        tot_energy = tot_energy[:-1]
 
         bottom = np.zeros(len(values)-1, dtype=np.float64)
 
         for num, arr in enumerate(values_swapped):
             scaled_values = (arr[:-1] / tot_energy) * 100
-            ax.bar(x=trimmed_x, height=scaled_values, width=diff, label=EnergyOrigin(num).name, bottom=bottom, align="edge")
+            axl.bar(x=trimmed_x, height=scaled_values, width=diff, label=EnergyOrigin(num).name, bottom=bottom, align="edge")
             bottom += scaled_values
 
-        ax.set_xscale("log") # Make sure the x axis is a log scale
-        ax.xaxis.set_major_formatter(mticker.EngFormatter("")) # Use the same ticks as the other graph
+        axl.set_xscale("log") # Make sure the x axis is a log scale
+        axl.xaxis.set_major_formatter(mticker.EngFormatter("")) # Use the same ticks as the other graph
 
-        ax.grid(True, which="major", axis="y") # Add a grid to the y axis
-        ax.set_axisbelow(True) # Make sure grid is behind the bars of the bar graph
+        axl.grid(True, which="major", axis="y") # Add a grid to the y axis
+        axl.set_axisbelow(True) # Make sure grid is behind the bars of the bar graph
 
-        ax.legend(loc="lower right")
-        ax.set_title(f"Energy of Encoding {EncoderType(i).name}")
+        axl.set_ylabel("Distribution of energy origin (%)")
+        axl.legend(loc="lower right")
+        axl.set_title(f"Energy of Encoding {EncoderType(i).name}")
 
+
+    fig.tight_layout()
     fig.savefig(f"{path}/energy_bar_graph.png")
 
 def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path):
@@ -232,13 +250,9 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     axis_length = len(time_intensity)
     x_axis = np.arange(axis_length) + 1
 
-    # print(f"request distr before: {request_distr}")
-
+    # Normalize the request distribution into a percentage for each hour
     sum_distr = np.sum(request_distr)
-    # print(f"Distr sum {sum_distr}")
     request_distr = request_distr / sum_distr * 100
-
-    # print(f"request distr after: {request_distr}")
 
     # Plot the time intensity on the left side of the graph
     axl.plot(x_axis, time_intensity, label='Time Intensity', linewidth=1.5, color="tab:blue")
@@ -255,13 +269,11 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     # Set the grid lines on both axes, but remove the minor
     # grid lines for the x axis
     axl.grid(True, which='major', axis="x")
-    # ax.grid(False, which="minor", axis="x")
 
     # Set the labels for both axes
     axl.set_xlabel('Hour of the day')
 
-    # Set a legend and a title
-    # ax.legend(loc='upper left')
+    # Set a title
     axl.set_title('Time-plot')
 
     # Save the figure to the file system
