@@ -1,38 +1,11 @@
-from pathlib import Path
-from toml import load
-from typing import Any
 import pandas as pd
-from pandas import DataFrame
 import numpy as np
+
+from enum import IntEnum
+from pandas import DataFrame
 from datetime import datetime
 from enum import IntEnum
-
-class TomlConfig:
-
-    toml_config: dict[str, Any] = {}
-
-    @classmethod
-    def load_config(cls, toml_path: Path):
-        config = load(toml_path)
-        cls.toml_config = config
-
-        # global toml_config
-        # print(f"global config: {toml_config}")
-        # toml_config = config
-        # print(f"global config: {toml_config}")
-        # for key, val in config.items():
-        #     toml_config[key] = val
-
-        return config
-
-    @classmethod
-    def validate_config(cls, config: dict[str, Any]) -> bool:
-        """
-        TODO #1: Make sure the config is valid & contains at least the parameters we need.
-
-        This is the first step into converting the TOML config into a Python class, for later use.
-        """
-        return False
+from pathlib import Path
 
 class IntensityType(IntEnum):
     DIRECT = 0
@@ -41,8 +14,8 @@ class IntensityType(IntEnum):
 class IntensityConfig:
 
     def __init__(self, path: Path, direct_intensity: bool = True):
-        config = pd.read_csv(path, parse_dates=[0], usecols=[0,4,5,6,7], index_col=0)
-        self.time_config: DataFrame = config
+        data = pd.read_csv(path, parse_dates=[0], usecols=[0,4,5,6,7], index_col=0)
+        self.time_config: DataFrame = data
         self.intensity_type = IntensityType.DIRECT if direct_intensity else IntensityType.LIFE_CYCLE
 
     def get_intensity(self, time: datetime) -> float:
@@ -56,8 +29,8 @@ class IntensityConfig:
 
         truncated_time: np.datetime64 = np.datetime64(time, 'h')
 
-
-        val: float = self.time_config.loc[truncated_time].iloc[self.intensity_type]
+        # Error can be ignored, this just works as it should :shrug:
+        val: float = self.time_config.loc[truncated_time].iloc[self.intensity_type] # type: ignore
 
         print(f"Dataframe value: {val}")
         return val
@@ -96,5 +69,3 @@ class IntensityConfig:
     #     # row = sub_frame.loc[np.datetime64('2024-01-01 13:30:15', 'h')]
     #     # Here, the 'h' in the np.datetime64 constructor ensures the time is rounded down to the nearest hour,
     #     # to ensure there's an entry present in the dataframe for that hour.
-
-

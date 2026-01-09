@@ -35,7 +35,7 @@ If this data is not provided, the program will skip this calculation and leave i
 The program can be run through the following command from the root of the project:
 
 ```shell
-python3 ./src/ <OPTIONS>
+python3 -m src <OPTIONS>
 ```
 
 The program can take a few command line arguments, which can be shown in the terminal by providing `-h` or `--help` as one of the options in the command. The options are the following:
@@ -47,7 +47,7 @@ The program can take a few command line arguments, which can be shown in the ter
 For example, running the following command:
 
 ```shell
-python3 ./src/ -p 32
+python3 -m src -p 32
 ```
 
 The program will read the configuration file at `./config.toml`, and generate a plot to compare two codecs with each other based on 32 points distributed logarithmically over the x-axis, which will be stored stored in `./images/`. Also a bar-chart is generated with also 32 points on the x-axis, and is also stored in `./images/`.
