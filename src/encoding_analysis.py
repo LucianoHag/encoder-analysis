@@ -3,41 +3,15 @@ import numpy.typing as npt
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
-from data_class import Configuration, EncoderType, Scenario, EnergyOrigin
+from data_class import Configuration, EncoderType, Scenario, EnergyOrigin, EncoderStore
 from config_parsing import TomlConfig
-
-def calculate_energy_usage(num_requests: float, enc_type: EncoderType) -> tuple[float, np.ndarray | None]:
-    """
-    TODO #3: Move this to a newly made EncoderState class or similar
-
-    Calculate the energy usage of the video streaming chain based on which encoding is used,
-    and the number of requests made for this specific video.
-
-    Can be used to fix the bug in `scenario_analysis()`, though it requires
-    the configuration to be separated out from the double for loop in
-    `calculate_datapoints()` first!
-
-    ## Return value
-    The float in the tuple represents the total energy usage of a video with
-    this numer of request and this encoding type.
-    The ndarray can represent different sub-parts of this total energy figure,
-    and is optional as it might not be needed
-    """
-
-    # TODO #3: Receive a Configuration instance which should define a "enc_type"
-    # function of sorts, that calculates and stores the right values for
-    # the given "enc_type" (optionally just redo those calculations every time in this function)
-    # Then, this function only calculates the last few values, and combines
-    # them into a single, total energy value.
-    return (0, None)
-
 
 def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np.float64]]:
     # Initialize list to store energy results
     E_showAll: list[npt.NDArray[np.float64]] = []
 
-    # Define as `d`, as it's nice and short haha
-    d = Configuration(TomlConfig.toml_config)
+    # Store the configuration variables from the toml config
+    config = Configuration(TomlConfig.toml_config)
 
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
@@ -45,13 +19,13 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        d.store_encoder_type(enc_type)
+        enc_store = EncoderStore(enc_type, config)
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[float] = list()
 
         for device_count in x_axis:
-            energy_values.append(d.calculate_energy_usage(device_count))
+            energy_values.append(enc_store.calculate_energy_usage(device_count))
 
             iter_nr += 1
             iter_percentage = int(iter_nr/iter_total * 100)
@@ -84,8 +58,8 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[floa
     # Initialize list to store energy results
     E_showAll: list[list[list[float]]] = []
 
-    # Define as `d`, as it's nice and short haha
-    d = Configuration(TomlConfig.toml_config)
+    # Store the configuration from the toml config
+    config = Configuration(TomlConfig.toml_config)
 
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
@@ -93,13 +67,13 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[floa
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        d.store_encoder_type(enc_type)
+        enc_store = EncoderStore(enc_type, config)
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[list[float]] = list()
 
         for device_count in x_axis:
-            energy_values.append(d.calculate_energy_components(device_count))
+            energy_values.append(enc_store.calculate_energy_components(device_count))
 
             iter_nr += 1
             iter_percentage = int(iter_nr/iter_total * 100)
@@ -338,13 +312,14 @@ def scenario_analysis() -> None:
     # video_count = np.array([49990, 10])
     energy_list: list[npt.NDArray[np.float64]] = []
 
-    d = Configuration(TomlConfig.toml_config)
+    config = Configuration(TomlConfig.toml_config)
+
     for enc_type in EncoderType:
-        d.store_encoder_type(enc_type)
+        enc_store = EncoderStore(enc_type, config)
         energy_values: list[float] = []
 
         for device_count in scenario.click_counts:
-            energy_values.append(d.calculate_energy_usage(device_count))
+            energy_values.append(enc_store.calculate_energy_usage(device_count))
 
         energy_list.append(np.array(energy_values))
 
@@ -381,14 +356,13 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
     min_val: int = 10 ** config["meta"]["views"]["min_e"]
     max_val: int = 10 ** config["meta"]["views"]["max_e"]
 
-    # Short variable name is easiest...
-    d = Configuration(config)
+    config = Configuration(config)
 
-    d.store_encoder_type(enc_type_a)
-    a_vals = np.array([d.calculate_energy_usage(min_val), d.calculate_energy_usage(max_val)])
+    enc_a = EncoderStore(enc_type_a, config)
+    a_vals = np.array([enc_a.calculate_energy_usage(min_val), enc_a.calculate_energy_usage(max_val)])
 
-    d.store_encoder_type(enc_type_b)
-    b_vals = np.array([d.calculate_energy_usage(min_val), d.calculate_energy_usage(max_val)])
+    enc_b = EncoderStore(enc_type_b, config)
+    b_vals = np.array([enc_b.calculate_energy_usage(min_val), enc_b.calculate_energy_usage(max_val)])
 
     signs = np.sign(a_vals - b_vals)
 
@@ -406,11 +380,9 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
     average: int = round((min_val + max_val) / 2)
     while min_val <= max_val:
         average = round((min_val + max_val) / 2)
-        d.store_encoder_type(enc_type_a)
-        energy_a = d.calculate_energy_usage(average)
 
-        d.store_encoder_type(enc_type_b)
-        energy_b = d.calculate_energy_usage(average)
+        energy_a = enc_a.calculate_energy_usage(average)
+        energy_b = enc_b.calculate_energy_usage(average)
 
         sign = np.sign(energy_a - energy_b)
         # print(f"({sign}, {average}) ", end="")

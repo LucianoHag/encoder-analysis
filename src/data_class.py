@@ -27,8 +27,7 @@ class EnergyOrigin(IntEnum):
     VIDEO_PROVIDER = 1
     NETWORK = 2
 
-# TODO #3: split up the DataStore into Configuration (e.g. independent of either encoding
-# or request count values) and EncoderVariables (or smth)
+
 class Configuration:
 
     def __init__(self, config: dict[str, Any]):
@@ -92,57 +91,51 @@ class Configuration:
         self.p_NW_UT_r = np.array(nw_ut_power["rate"], dtype=np.float64)  # Power usage in W/Mbps
         self.network_type = NetworkType.FIXED_NETWORK
 
-        self.enc_type: None | EncoderType = None
+class EncoderStore:
 
-    def store_encoder_type(self, enc_type: EncoderType):
-        # update condition: either no enc type stored yet or different one stored
-        # self.enc_type is None or self.enc_type != enc_type
-        # early return condition: apply DeMorgan's laws to invert above condition
-        # self.enc_type is not None and self.enc_type == enc_type
-        if self.enc_type is not None and self.enc_type == enc_type:
-            # Nothing to update
-            return
-
+    def __init__(self, enc_type: EncoderType, config: Configuration):
         # Indicate for which encoder type we're currently storing data
         self.enc_type = enc_type
+        # Just to keep a pointer to the configuration, in a short variable name
+        self.c = config
 
         self.bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
 
-        self.B_r = self.bit_rate * self.time_Rx / 8 # TODO #4: Seems to be how many bytes are received
+        self.B_r = self.bit_rate * config.time_Rx / 8 # TODO #4: Seems to be how many bytes are received
 
         # TODO #4: figure out what's being calculated here
-        self.E_VP_Rx = self.eta_VP * self.VP_Rx_count * self.bit_rate * self.time_Tx / 8 * self.e_VP_Tx
-        self.E_VP_copy = self.eta_VP * self.VP_copy_count * self.B_r * self.e_VP_Tx
-        self.E_VP_dec = self.eta_VP * self.VP_trans_count * self.time_Tx * self.p_VP_dec / 3600
-        self.E_VP_enc = self.eta_VP * self.VP_trans_count * self.p_VP_enc / 3600 * self.time_Tx
-        self.E_VP_store = self.eta_VP * self.VP_store_count * self.B_r / 8 * self.e_VP_store
+        self.E_VP_Rx = config.eta_VP * config.VP_Rx_count * self.bit_rate * config.time_Tx / 8 * config.e_VP_Tx
+        self.E_VP_copy = config.eta_VP * config.VP_copy_count * self.B_r * config.e_VP_Tx
+        self.E_VP_dec = config.eta_VP * config.VP_trans_count * config.time_Tx * config.p_VP_dec / 3600
+        self.E_VP_enc = config.eta_VP * config.VP_trans_count * config.p_VP_enc / 3600 * config.time_Tx
+        self.E_VP_store = config.eta_VP * config.VP_store_count * self.B_r / 8 * config.e_VP_store
 
         # We assume fixed networks between data centers
         fixed = NetworkType.FIXED_NETWORK
-        self.E_NW_VP = self.VP_copy_count * self.time_Rx * (self.p_NW_UT_0[fixed] + self.p_NW_UT_r[fixed] * self.bit_rate) / 3600
+        self.E_NW_VP = config.VP_copy_count * config.time_Rx * (config.p_NW_UT_0[fixed] + config.p_NW_UT_r[fixed] * self.bit_rate) / 3600
 
     def calculate_energy_components(self, device_count: int) -> list[float]:
         # enc_type must be configured when calling this function!
         assert self.enc_type is not None, "enc_type must not be none"
 
         # Calculate energies for User Terminals (UT's)
-        E_UT = (device_count * self.UT_Rx_count * self.time_Rx * (self.p_UT_0 + self.p_UT_Rx) +
-                device_count * self.UT_Tx_count * self.time_Tx * (self.p_UT_0 + self.p_UT_Tx) +
-                device_count * self.UT_Tx_Rx_count * self.time_Tx_Rx * (self.p_UT_0 + self.p_UT_Tx + self.p_UT_Rx)) / 3600
+        E_UT = (device_count * self.c.UT_Rx_count * self.c.time_Rx * (self.c.p_UT_0 + self.c.p_UT_Rx) +
+                device_count * self.c.UT_Tx_count * self.c.time_Tx * (self.c.p_UT_0 + self.c.p_UT_Tx) +
+                device_count * self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx * (self.c.p_UT_0 + self.c.p_UT_Tx + self.c.p_UT_Rx)) / 3600
 
         # VP calculations
-        VP_Tx_count = np.sum(device_count * self.UT_Rx_count)
+        VP_Tx_count = np.sum(device_count * self.c.UT_Rx_count)
         # TODO #4: figure out what's calculated here
-        E_VP_Tx = self.eta_VP * VP_Tx_count * self.B_r * self.e_VP_Rx
+        E_VP_Tx = self.c.eta_VP * VP_Tx_count * self.B_r * self.c.e_VP_Rx
 
-        E_NW_UT = np.sum(device_count * (self.UT_Rx_count * self.time_Rx + self.UT_Tx_count * self.time_Tx + self.UT_Tx_Rx_count * self.time_Tx_Rx) *
-                        (self.p_NW_UT_0[self.network_type] + self.p_NW_UT_r[self.network_type] * self.bit_rate)) / 3600
+        E_NW_UT = np.sum(device_count * (self.c.UT_Rx_count * self.c.time_Rx + self.c.UT_Tx_count * self.c.time_Tx + self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx) *
+                        (self.c.p_NW_UT_0[self.c.network_type] + self.c.p_NW_UT_r[self.c.network_type] * self.bit_rate)) / 3600
 
         # Calculate the total energy usage of the Network (NW) part
         E_NW = E_NW_UT + self.E_NW_VP
 
         # Calculate the total energy usage of the Video Provider (VP) part
-        E_VP = self.E_VP_0 + E_VP_Tx + self.E_VP_Rx + self.E_VP_copy + \
+        E_VP = self.c.E_VP_0 + E_VP_Tx + self.E_VP_Rx + self.E_VP_copy + \
                 self.E_VP_dec[self.enc_type] + self.E_VP_enc[self.enc_type] + self.E_VP_store
 
         # Calculate the total energy usage through the individual parts

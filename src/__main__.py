@@ -66,7 +66,8 @@ def main():
     # Only do the carbon intensity calculation if the data is downloaded
     if not intensity_path.exists():
         print("Couldn't find the emission data .csv file, so no carbon intensity calculation is performed.")
-        print("If you want to calculate carbon intensity, make sure to put hourly data into `./data/NL_2024_hourly.csv`.")
+        print("If you want to calculate carbon intensity, make sure put a valid path into [meta.emission_data_path] of your config file.")
+        print("For more info on where to find this hourly carbon intensity data, checkout the installation section of the README!")
         return
 
     intensity = IntensityConfig(intensity_path)
