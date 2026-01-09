@@ -4,7 +4,6 @@ import numpy as np
 from enum import IntEnum
 from pandas import DataFrame
 from datetime import datetime
-from enum import IntEnum
 from pathlib import Path
 
 class IntensityType(IntEnum):
@@ -42,11 +41,11 @@ class IntensityConfig:
         end_trunc = np.datetime64(end_time)
 
         # First get the range of dates
-        series = self.time_config.loc[start_trunc:end_trunc]
+        series_partial = self.time_config.loc[start_trunc:end_trunc]
 
         # Then, get either the direct or life cycle intensity column using iloc
         # Truncate the last value (using [:-1]), as the range end is included in the `.loc[]` call above.
-        series = series.iloc[:-1, self.intensity_type].to_numpy()
+        series = series_partial.iloc[:-1, self.intensity_type].to_numpy()
 
         return series
 

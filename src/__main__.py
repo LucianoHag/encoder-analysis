@@ -1,13 +1,13 @@
 import numpy as np
 import argparse
 from pathlib import Path
-from src.analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results
-from src.analysis.calculate_data import calculate_datapoints
-from src.analysis.crossover_analysis import crossover_analysis
-from src.analysis.scenario_analysis import scenario_analysis
-from src.parsing.toml_config import TomlConfig
-from src.parsing.intensity_config import IntensityConfig
-from src.data.enums import EncoderType
+from .analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results
+from .analysis.calculate_data import calculate_datapoints
+from .analysis.crossover_analysis import crossover_analysis
+from .analysis.scenario_analysis import scenario_analysis
+from .parsing.toml_config import TomlConfig
+from .parsing.intensity_config import IntensityConfig
+from .data.enums import EncoderType
 from datetime import datetime, timedelta
 
 NUM_DATAPOINTS = 32

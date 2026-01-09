@@ -10,12 +10,12 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
     Find the exact crossover point from encoding a being better than
     encoding b through a binary search.
     """
-    config = TomlConfig.toml_config
+    toml_config = TomlConfig.toml_config
 
-    min_val: int = 10 ** config["meta"]["views"]["min_e"]
-    max_val: int = 10 ** config["meta"]["views"]["max_e"]
+    min_val: int = 10 ** toml_config["meta"]["views"]["min_e"]
+    max_val: int = 10 ** toml_config["meta"]["views"]["max_e"]
 
-    config = Configuration(config)
+    config = Configuration(toml_config)
 
     enc_a = EncoderStore(enc_type_a, config)
     a_vals = np.array([enc_a.calculate_energy_usage(min_val), enc_a.calculate_energy_usage(max_val)])

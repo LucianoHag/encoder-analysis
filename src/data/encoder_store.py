@@ -1,6 +1,6 @@
 import numpy as np
-from src.data.enums import EncoderType, NetworkType, EnergyOrigin
-from src.data.configuration import Configuration
+from .enums import EncoderType, NetworkType, EnergyOrigin
+from .configuration import Configuration
 
 class EncoderStore:
 

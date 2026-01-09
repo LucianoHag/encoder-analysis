@@ -1,6 +1,6 @@
 import numpy as np
 from typing import Any
-from src.data.enums import NetworkType
+from .enums import NetworkType
 
 class Configuration:
 

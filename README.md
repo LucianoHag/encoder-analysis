@@ -60,6 +60,18 @@ Instructions on how to install and run ruff can be found in the [ruff documentat
 
 Instructions on how to install and run mypy can be found in the [mypy documentation](https://mypy.readthedocs.io/en/stable/getting_started.html)
 
+Checking the code with ruff can be done through the following command from the root of the project:
+
+```shell
+ruff check src/
+```
+
+Checking the code with mypy can be done through the following command from the root of the project:
+
+```shell
+mypy --package src --exclude-gitignore
+```
+
 ## Authors and acknowledgment
 
 This project is based upon the work done by Dr. Herglotz, Dr Kränzler, Prof. Schober and Prof. Kaup in their paper "Sweet Streams Are Made of This: The System Engineer’s View on Energy Efficiency in Video Communications [Feature]" (DOI: [10.1109/MCAS.2023.3234739](https://doi.org/10.1109/MCAS.2023.3234739))
