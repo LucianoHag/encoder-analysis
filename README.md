@@ -78,7 +78,7 @@ This project is based upon the work done by Dr. Herglotz, Dr Kränzler, Prof. Sc
 
 I thank them for providing the original code they used for the analysis presented in the paper. They allowed me to publish this original code under the MIT License in this repository. The original code can be found ...
 
-- [ ] Add a link to the original code at the end of the previous paragraph!
+- [ ] #17 Add a link to the original code at the end of the previous paragraph!
 
 ## License
 

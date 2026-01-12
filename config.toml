@@ -47,7 +47,7 @@ power.Tx = [ 1.809, 0.0, 0.0, 0.0, 0.0,] # Added power for sending, in W
 server_count = 1
 trans_count = 1
 eta = 1.08
-power.enc = [ 0.2, 90000.0,]   # Encoding power, in W
+power.enc = [ 0.2, 90000.0,] # Encoding power, in W
 power.dec = [ 0.719, 24.42,] # Decoding power, in W
 energy.store = 0.59   # Storage energy in Wh per MB
 energy.Rx = 0.624e-3  # Rx energy in Wh per MB
@@ -57,16 +57,6 @@ energy.Tx = 0.624e-3  # Tx energy in Wh per MB
 ut.power.idle = [ 1.5,  0.2, ]  # Idle power of network in W
 ut.power.rate = [ 0.03, 0.03,]  # Linear power of network in W/Mbps
 is_fixed = true
-
-# [energy]
-# E_VP_0 = 0 # ????? What is this??? Idle VP power????
-
-# [plot]
-# figsize = [ 8, 6,]
-# xlim = [ 1, 10000000,]
-# xlabel = "Number of requests"
-# ylabel = "Yearly energy consumption"
-# title = "Energy Consumption vs Number of Requests"
 
 # Specify a scenario through different videos on the platform
 [[scenario.videos]] # Each [[scenario.videos]] is a video entry for this scenario
@@ -89,22 +79,10 @@ amount = 10
 [scenario]
 # What percentage of requests comes from which hour of the day
 # Index 0 -> 00:00 - 01:00, Index 1 -> 01:00 - 02:00, etc.
-# request_perc = [12.5, 0.0, 0.0, 4.1666, 4.1666, 4.1666,
-#                 4.166, 4.1666, 4.1666, 4.1666, 4.1666, 4.1666,
-#                 4.166, 4.1666, 4.1666, 4.1666, 4.1666, 4.1666,
-#                 4.166, 4.1666, 4.1666, 4.1666, 4.1666, 4.1666,]
-# request_perc = [4.166, 4.166, 4.166, 4.166, 4.166, 4.166,
-#                 4.166, 4.166, 4.166, 4.166, 4.166, 4.166,
-#                 4.166, 4.166, 4.166, 4.166, 4.166, 4.166,
-#                 4.166, 4.166, 4.166, 4.166, 4.166, 4.166,]
 request_perc = [3, 0, 0, 1, 1, 1,
                 1, 1, 1, 1, 1, 1,
                 1, 1, 1, 1, 1, 1,
                 1, 1, 1, 1, 1, 1,]
-# request_perc = [0, 0, 0, 0, 0, 0,
-#                 0, 0, 0, 0, 0, 0,
-#                 1, 0, 0, 0, 0, 0,
-#                 0, 0, 0, 0, 0, 0,]
 
 [scenario.date]
 year = 2024

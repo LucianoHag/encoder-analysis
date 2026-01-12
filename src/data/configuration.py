@@ -12,8 +12,11 @@ class Configuration:
 
         # Video parameters
         video = config["video"]
+        # time_Rx: the time for which the video that's received by users is received for (in seconds)
         self.time_Rx = video["time_Rx"]
+        # time_Rx: the time for which the video that's transmitted by users is transmitted for (in seconds)
         self.time_Tx = video["time_Tx"]
+        # time_Rx: the time for which the video that are both transmitted and received by users is streamed for (in seconds)
         self.time_Tx_Rx = video["time_Tx_Rx"]
 
         ## UT parameters
@@ -36,11 +39,17 @@ class Configuration:
         ## VP parameters
         # VP server parameters
         vp = config["vp"]
+        # eta_VP: (average) Power Usage Effectiveness of the servers hosting the video
         self.eta_VP = vp["eta"]
+        # server_count: the number of servers used to provide the analysed video streaming service
         self.server_count = vp["server_count"]
+        # trans_count: The amount of servers used for transcoding videos of this streaming service
         self.VP_trans_count = vp["trans_count"]
+        # VP_Rx_count: the amount of servers receiving video's
         self.VP_Rx_count = self.VP_trans_count
+        # VP_copy_count: the amount of servers that store copies of the video's from a main server
         self.VP_copy_count = self.VP_trans_count * (self.server_count - 1) * 0.5
+        # VP_store_count: The total amount of servers that store videos for this video streaming service
         self.VP_store_count = self.VP_copy_count + self.VP_trans_count
 
         # VP encoding/decoding power parameters
@@ -53,14 +62,16 @@ class Configuration:
         self.e_VP_Rx = vp_energy["Rx"]        # Wh per MB
         self.e_VP_Tx = vp_energy["Tx"]        # Wh per MB
 
-        self.E_VP_0 = 0.0 # TODO #4: this seems to nullify the calculation later below...
+        # E_VP_0: the idle energy of all servers to provide this video streaming service
+        # TODO #4: this seems to nullify the calculation later below...
         # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
+        self.E_VP_0 = 0.0
         self.E_VP_0 = self.eta_VP * self.server_count * self.E_VP_0
 
         ## Network parameters
 
-        # Power parameters for fixed networks (index 0) and mobile networks (index 1)
+        # Power parameters for fixed networks and mobile networks
         nw_ut_power = config["nw"]["ut"]["power"]
         self.p_NW_UT_0 = np.array(nw_ut_power["idle"], dtype=np.float64)  # Idle power usage in W
         self.p_NW_UT_r = np.array(nw_ut_power["rate"], dtype=np.float64)  # Power usage in W/Mbps
-        self.network_type = NetworkType.FIXED_NETWORK
+        self.network_type = NetworkType.FIXED_NETWORK if config["nw"]["is_fixed"] else NetworkType.MOBILE_NETWORK
