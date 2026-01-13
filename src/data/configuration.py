@@ -63,8 +63,13 @@ class Configuration:
         self.e_VP_Tx = vp_energy["Tx"]        # Wh per MB
 
         # E_VP_0: the idle energy of all servers to provide this video streaming service
-        # TODO #4: this seems to nullify the calculation later below...
-        # E_VP_0 = 5.57e6 # Commented in original MATLAB file...
+        # Note: the authors have chosen to igore this value in their original calculation.
+        # This is probably due to the fact that this factor would dominate the energy usage for
+        # videos with little views. Even with the high energy encoder, they only take ~200 kWh to
+        # stream, and this factor would add at least 5.5 MWh to that figure...
+        # This would mean that the energy use for both encoders (high & low energy) would be very close
+        # to the 5.5 MWh that's added here, making the results meaningless.
+        # E_VP_0 = 5.57e6 # Commented in original MATLAB file, ~5.5 MWh as mentioned in the original paper.
         self.E_VP_0 = 0.0
         self.E_VP_0 = self.eta_VP * self.server_count * self.E_VP_0
 
