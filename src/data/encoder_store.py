@@ -13,7 +13,7 @@ class EncoderStore:
         # Calculate the bit-rate of a video using this encoding
         self.bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
 
-        # Calculate the total number of bytes sent for the amount of time watched
+        # Calculate the total number of megabytes sent for the amount of time watched
         self.B_r = self.bit_rate * config.time_Rx / 8
 
         # E_VP_Rx: the energy used by the video provider by receiving out the given video for Tx amount of time
