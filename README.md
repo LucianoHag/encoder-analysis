@@ -76,9 +76,7 @@ mypy --package src --exclude-gitignore
 
 This project is based upon the work done by Dr. Herglotz, Dr Kränzler, Prof. Schober and Prof. Kaup in their paper "Sweet Streams Are Made of This: The System Engineer’s View on Energy Efficiency in Video Communications [Feature]" (DOI: [10.1109/MCAS.2023.3234739](https://doi.org/10.1109/MCAS.2023.3234739))
 
-I thank them for providing the original code they used for the analysis presented in the paper. They allowed me to publish this original code under the MIT License in this repository. The original code can be found ...
-
-- [ ] #17 Add a link to the original code at the end of the previous paragraph!
+I thank them for providing the original script they used for the analysis presented in the paper. They allowed me to publish their original code under the MIT License in this repository. The original code can be found in the file `evaluate_power_model_overall_LICENSE.m`, in the root of this repository.
 
 ## License
 

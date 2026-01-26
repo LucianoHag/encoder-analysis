@@ -14,8 +14,12 @@
 # Avoid pushing a folder that contains some AI-generated files
 **/copilot-meuk/
 
-# Avoid pushing the original MATLAB file
-*.m
+# Avoid pushing MATLAB files in the /src/ folder
+/src/*.m
 
 # Avoid pushing Python, mypy and ruff cache files
 **/*cache*/
+
+# Avoid pushing the data folder
+/data/
+

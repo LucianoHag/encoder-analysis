@@ -69,7 +69,7 @@ class Configuration:
         # stream, and this factor would add at least 5.5 MWh to that figure...
         # This would mean that the energy use for both encoders (high & low energy) would be very close
         # to the 5.5 MWh that's added here, making the results meaningless.
-        # E_VP_0 = 5.57e6 # Commented in original MATLAB file, ~5.5 MWh as mentioned in the original paper.
+        # self.E_VP_0 = 5.57e6 # Commented in original MATLAB file, ~5.5 MWh as mentioned in the original paper.
         self.E_VP_0 = 0.0
         self.E_VP_0 = self.eta_VP * self.server_count * self.E_VP_0
 
