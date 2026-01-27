@@ -2,16 +2,25 @@ import numpy as np
 from .enums import EncoderType, NetworkType, EnergyOrigin
 from .configuration import Configuration
 
+
+class EncoderConfig:
+
+    def __init__(self, name: str, bit_rate: float, p_VP_dec: float, p_VP_enc: float):
+        self.bit_rate = bit_rate
+        self.p_VP_dec = p_VP_dec
+        self.p_VP_enc = p_VP_enc
+        self.name = name
+
 class EncoderStore:
 
-    def __init__(self, enc_type: EncoderType, config: Configuration):
+    def __init__(self, enc_config: EncoderConfig, config: Configuration):
         # Indicate for which encoder type we're currently storing data
-        self.enc_type = enc_type
+        self.enc_cfg = enc_config
         # Just to keep a pointer to the configuration, in a short variable name
         self.c = config
 
-        # Calculate the bit-rate of a video using this encoding
-        self.bit_rate = (2 * 4 * 10) if enc_type == EncoderType.LOW_ENERGY else (2 * 4 * 4)  # Mbps
+        # Store the bit-rate of this config
+        self.bit_rate = enc_config.bit_rate
 
         # Calculate the total number of megabytes sent for the amount of time watched
         self.B_r = self.bit_rate * config.time_Rx / 8
@@ -21,9 +30,9 @@ class EncoderStore:
         # E_VP_copy: the energy used by the video provider to send copies to surrogate servers
         self.E_VP_copy = config.eta_VP * config.VP_copy_count * self.B_r * config.e_VP_Tx
         # E_VP_dec: the energy used by the video provider to decode videos (in kWh)
-        self.E_VP_dec = config.eta_VP * config.VP_trans_count * config.time_Tx * config.p_VP_dec / 3600
+        self.E_VP_dec = config.eta_VP * config.VP_trans_count * config.time_Tx * enc_config.p_VP_dec / 3600
         # E_VP_enc: the energy used by the video provider to encode video's (in kWh)
-        self.E_VP_enc = config.eta_VP * config.VP_trans_count * config.p_VP_enc / 3600 * config.time_Tx
+        self.E_VP_enc = config.eta_VP * config.VP_trans_count * enc_config.p_VP_enc / 3600 * config.time_Tx
         # E_VP_store: the energy used by the video stream provider to store the video for 1 year
         self.E_VP_store = config.eta_VP * config.VP_store_count * self.B_r / 8 * config.e_VP_store
 
@@ -57,7 +66,7 @@ class EncoderStore:
         # Calculate the total energy usage of the Video Provider (VP) part
         # It sums up all individual parts on the Video provider side that consume energy
         E_VP = self.c.E_VP_0 + E_VP_Tx + self.E_VP_Rx + self.E_VP_copy + \
-                self.E_VP_dec[self.enc_type] + self.E_VP_enc[self.enc_type] + self.E_VP_store
+                self.E_VP_dec + self.E_VP_enc + self.E_VP_store
 
         # Calculate the total energy usage through the individual parts
         # E_total: float = np.sum(E_UT) + E_VP + E_NW
@@ -76,3 +85,16 @@ class EncoderStore:
     def calculate_emissions(self, device_count: int, energy_intensity: float) -> float:
         energy = self.calculate_energy_usage(device_count)
         return energy * energy_intensity
+
+class FixedEncoderStore(EncoderStore):
+
+    def __init__(self, enc_type: EncoderType, config: Configuration):
+        # Calculate the bit-rate of a video using this encoding
+        bit_rate = 80 if enc_type == EncoderType.LOW_ENERGY else 32  # Mbps
+
+        p_VP_dec = config.p_VP_dec[enc_type]
+        p_VP_enc = config.p_VP_enc[enc_type]
+
+        enc_conf = EncoderConfig(enc_type.name, bit_rate, p_VP_dec, p_VP_enc)
+
+        super().__init__(enc_conf, config)

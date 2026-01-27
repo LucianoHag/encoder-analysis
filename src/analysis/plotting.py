@@ -4,6 +4,8 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EncoderType, EnergyOrigin
+from src.data.encoder_store import EncoderConfig, EncoderStore
+from src.data.configuration import Configuration
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists
 
@@ -226,4 +228,50 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
 
     # Save the figure to the file system
     fig.savefig(f"{path}/emissions_plot.png")
+
+def plot_inverted(config: Configuration, path: Path):
+
+    # Somehow we need to do the following:
+    # Make an X axis of encoding energies
+    # Make different Y-axes of the energy usage for different view counts
+    # Plot those Y-axes against the encoding energy X-axes
+    # Hope to see something interesting
+
+    num_pts = 32
+    # TODO: this list somehow contains only inf's???
+    enc_powers = np.geomspace(0.2, 90_000, num=num_pts)
+    dec_powers = np.geomspace(0.72, 24.5, num=num_pts)
+    bit_rates = np.linspace(10, 40, num=num_pts)
+
+    enc_types: list[EncoderStore] = []
+    for i, enc_power in enumerate(enc_powers):
+        cfg = EncoderConfig(name=str(enc_power), bit_rate=bit_rates[i], p_VP_dec=dec_powers[i], p_VP_enc=enc_power)
+        store = EncoderStore(enc_config=cfg, config=config)
+        enc_types.append(store)
+
+    video_views = np.logspace(0, 7, base=10, num=8)
+
+    y_axes = list(map(lambda x: list(map(lambda y: y.calculate_energy_usage(x), enc_types)), video_views))
+
+    # Plot results
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.subplots(1)
+
+    for i, y_axis in enumerate(y_axes):
+        ax.loglog(enc_powers, y_axis, label=str(video_views[i]))
+
+    # Format the ticks on both the x and y axis
+    ax.yaxis.set_major_formatter(mticker.EngFormatter("Wh"))
+    ax.xaxis.set_major_formatter(mticker.EngFormatter("W"))
+
+    # Set the labels for both axes
+    ax.set_xlabel('Encoder power use')
+    ax.set_ylabel('Total energy use')
+
+    # Set a legend and a title
+    ax.legend(loc='upper left')
+    ax.set_title('Inverted graph')
+
+    # Save the figure to the file system
+    fig.savefig(f"{path}/inverted_graph.png")
 
