@@ -16,10 +16,8 @@ time_Rx = 7200 # Amount of time streams are received, in s
 time_Tx = 7200 # Amount of time streams are sent, in s
 # `time_Tx_Rx` is currently unused
 time_Tx_Rx = 0 # Amount of time streams are sent & received, in s
-high_energy.bit_rate = 32 # Bit rate for high encoding energy, in Mb/s
-low_energy.bit_rate  = 80 # Bit rate for low encoding energy, in Mb/s
 
-# Dynamically specify a list of encoders (not yet supported...)
+# Dynamically specify a list of encoders
 [[encoders]]
 name = "LOW_ENERGY"
 bit_rate = 80     # in Mb/s
@@ -47,8 +45,6 @@ power.Tx = [ 1.809, 0.0, 0.0, 0.0, 0.0,] # Added power for sending, in W
 server_count = 1
 trans_count = 1
 eta = 1.08
-power.enc = [ 0.2, 90000.0,] # Encoding power, in W
-power.dec = [ 0.719, 24.42,] # Decoding power, in W
 energy.store = 0.59   # Storage energy in Wh per MB
 energy.Rx = 0.624e-3  # Rx energy in Wh per MB
 energy.Tx = 0.624e-3  # Tx energy in Wh per MB

@@ -1,19 +1,32 @@
 import numpy as np
 from .enums import EncoderType, NetworkType, EnergyOrigin
-from .configuration import Configuration
+import src.data.configuration as cfg
+
+class EncoderList:
+
+    def __init__(self, cfgs: list[EncoderConfig], config: cfg.Configuration) -> None:
+        self.encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
+
+    def __getitem__(self, key) -> EncoderStore:
+        if isinstance(key, int): # Simple integer indexing
+            return self.encoders[key]
+        if isinstance(key, str): # Indexing by name is also possible
+            item = [x for x in self.encoders if x.enc_cfg.name == key]
+            return item[0]
+        raise ValueError
 
 
 class EncoderConfig:
 
-    def __init__(self, name: str, bit_rate: float, p_VP_dec: float, p_VP_enc: float):
+    def __init__(self, name: str, bit_rate: float, p_dec: float, p_enc: float):
         self.bit_rate = bit_rate
-        self.p_VP_dec = p_VP_dec
-        self.p_VP_enc = p_VP_enc
+        self.p_dec = p_dec
+        self.p_enc = p_enc
         self.name = name
 
 class EncoderStore:
 
-    def __init__(self, enc_config: EncoderConfig, config: Configuration):
+    def __init__(self, enc_config: EncoderConfig, config: cfg.Configuration):
         # Indicate for which encoder type we're currently storing data
         self.enc_cfg = enc_config
         # Just to keep a pointer to the configuration, in a short variable name
@@ -30,9 +43,9 @@ class EncoderStore:
         # E_VP_copy: the energy used by the video provider to send copies to surrogate servers
         self.E_VP_copy = config.eta_VP * config.VP_copy_count * self.B_r * config.e_VP_Tx
         # E_VP_dec: the energy used by the video provider to decode videos (in kWh)
-        self.E_VP_dec = config.eta_VP * config.VP_trans_count * config.time_Tx * enc_config.p_VP_dec / 3600
+        self.E_VP_dec = config.eta_VP * config.VP_trans_count * config.time_Tx * enc_config.p_dec / 3600
         # E_VP_enc: the energy used by the video provider to encode video's (in kWh)
-        self.E_VP_enc = config.eta_VP * config.VP_trans_count * enc_config.p_VP_enc / 3600 * config.time_Tx
+        self.E_VP_enc = config.eta_VP * config.VP_trans_count * enc_config.p_enc / 3600 * config.time_Tx
         # E_VP_store: the energy used by the video stream provider to store the video for 1 year
         self.E_VP_store = config.eta_VP * config.VP_store_count * self.B_r / 8 * config.e_VP_store
 
@@ -86,15 +99,6 @@ class EncoderStore:
         energy = self.calculate_energy_usage(device_count)
         return energy * energy_intensity
 
-class FixedEncoderStore(EncoderStore):
+    def __repr__(self) -> str:
+        return f"<EncoderStore object with name: {self.enc_cfg.name} and bit rate {self.enc_cfg.bit_rate} Mbps>"
 
-    def __init__(self, enc_type: EncoderType, config: Configuration):
-        # Calculate the bit-rate of a video using this encoding
-        bit_rate = 80 if enc_type == EncoderType.LOW_ENERGY else 32  # Mbps
-
-        p_VP_dec = config.p_VP_dec[enc_type]
-        p_VP_enc = config.p_VP_enc[enc_type]
-
-        enc_conf = EncoderConfig(enc_type.name, bit_rate, p_VP_dec, p_VP_enc)
-
-        super().__init__(enc_conf, config)

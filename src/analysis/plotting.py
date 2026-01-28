@@ -52,7 +52,7 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
     fig.savefig(f"{path}/energy_consumption_plot.png")
 
 
-def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
+def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, config: Configuration) -> None:
     """
     This function plots a bar graph for the given values on the x axis.
 
@@ -79,7 +79,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path) -> None:
     # dominate the energy usage as the views increase.
 
     # Get the energy usage statistics for this X axis
-    values_full = calculate_data_lists(x_axis)
+    values_full = calculate_data_lists(x_axis, config)
 
     # Create a matplotlib figure for plotting
     fig_width = 4 + 4*len(EncoderType)
@@ -177,7 +177,7 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     # Save the figure to the file system
     fig.savefig(f"{path}/time_plot.png")
 
-def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path):
+def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path, config: Configuration):
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     ax = fig.subplots(1)
@@ -190,7 +190,7 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
 
     print(f"Avg emissions: {avg_emissions} gCO2eq")
 
-    points = calculate_datapoints(x_axis)
+    points = calculate_datapoints(x_axis, config)
     for i, _arr in enumerate(points):
         points[i] *= avg_emissions
 
@@ -240,15 +240,20 @@ def plot_inverted(config: Configuration, path: Path):
     """
 
     num_pts = 32
-    enc_powers = np.geomspace(np.min(config.p_VP_enc), np.max(config.p_VP_enc), num=num_pts)
-    dec_powers = np.geomspace(np.min(config.p_VP_enc), np.max(config.p_VP_dec), num=num_pts)
+    enc_p_min = min(map(lambda enc: enc.enc_cfg.p_enc, config.encoders.encoders))
+    enc_p_max = max(map(lambda enc: enc.enc_cfg.p_enc, config.encoders.encoders))
+    dec_p_min = min(map(lambda enc: enc.enc_cfg.p_dec, config.encoders.encoders))
+    dec_p_max = max(map(lambda enc: enc.enc_cfg.p_dec, config.encoders.encoders))
+    # min_enc_power = map(lambda enc: enc., config.encoders)
+    enc_powers = np.geomspace(enc_p_min, enc_p_max, num=num_pts)
+    dec_powers = np.geomspace(dec_p_min, dec_p_max, num=num_pts)
     # Bit rates min/max values taken from: https://support.google.com/youtube/answer/2853702?hl=en
     # For a 4k60 video, which is what the authors assume in their paper
-    bit_rates = np.geomspace(10, 40, num=num_pts)
+    bit_rates = np.geomspace(40, 10, num=num_pts)
 
     enc_stores: list[EncoderStore] = []
     for i, enc_power in enumerate(enc_powers):
-        cfg = EncoderConfig(name=str(enc_power), bit_rate=bit_rates[i], p_VP_dec=dec_powers[i], p_VP_enc=enc_power)
+        cfg = EncoderConfig(name=str(enc_power), bit_rate=bit_rates[i], p_dec=dec_powers[i], p_enc=enc_power)
         store = EncoderStore(enc_config=cfg, config=config)
         enc_stores.append(store)
 

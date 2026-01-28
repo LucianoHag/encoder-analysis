@@ -2,17 +2,12 @@ import numpy as np
 import numpy.typing as npt
 
 from src.data.configuration import Configuration
-from src.data.encoder_store import FixedEncoderStore
 from src.data.enums import EncoderType
-from src.parsing.toml_config import TomlConfig
 
 
-def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np.float64]]:
+def calculate_datapoints(x_axis: npt.NDArray[np.float64], config: Configuration) -> list[npt.NDArray[np.float64]]:
     # Initialize list to store energy results
     E_showAll: list[npt.NDArray[np.float64]] = []
-
-    # Store the configuration variables from the toml config
-    config = Configuration(TomlConfig.toml_config)
 
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
@@ -20,7 +15,7 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        enc_store = FixedEncoderStore(enc_type, config)
+        enc_store = config.fixed_encoders[enc_type]
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[float] = list()
@@ -39,7 +34,7 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     return E_showAll
 
-def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[float]]]:
+def calculate_data_lists(x_axis: npt.NDArray[np.float64], config: Configuration) -> list[list[list[float]]]:
     """
     The return type seems a little odd, but I'll explain each list here.
 
@@ -58,16 +53,13 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[floa
     # Initialize list to store energy results
     E_showAll: list[list[list[float]]] = []
 
-    # Store the configuration from the toml config
-    config = Configuration(TomlConfig.toml_config)
-
     # Iteration parameters
     iter_total = len(x_axis) * len(list(EncoderType))
     iter_nr = 0
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        enc_store = FixedEncoderStore(enc_type, config)
+        enc_store = config.fixed_encoders[enc_type]
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[list[float]] = list()

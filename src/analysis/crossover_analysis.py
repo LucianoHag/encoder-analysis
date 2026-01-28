@@ -1,11 +1,10 @@
 import numpy as np
 
 from src.data.configuration import Configuration
-from src.data.encoder_store import FixedEncoderStore
 from src.data.enums import EncoderType
 from src.parsing.toml_config import TomlConfig
 
-def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
+def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType, config: Configuration) -> int:
     """
     Find the exact crossover point from encoding a being better than
     encoding b through a binary search.
@@ -15,12 +14,10 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
     min_val: int = 10 ** toml_config["meta"]["views"]["min_e"]
     max_val: int = 10 ** toml_config["meta"]["views"]["max_e"]
 
-    config = Configuration(toml_config)
-
-    enc_a = FixedEncoderStore(enc_type_a, config)
+    enc_a = config.fixed_encoders[enc_type_a]
     a_vals = np.array([enc_a.calculate_energy_usage(min_val), enc_a.calculate_energy_usage(max_val)])
 
-    enc_b = FixedEncoderStore(enc_type_b, config)
+    enc_b = config.fixed_encoders[enc_type_b]
     b_vals = np.array([enc_b.calculate_energy_usage(min_val), enc_b.calculate_energy_usage(max_val)])
 
     signs = np.sign(a_vals - b_vals)

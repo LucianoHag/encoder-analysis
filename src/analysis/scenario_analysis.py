@@ -2,22 +2,19 @@ import numpy as np
 import numpy.typing as npt
 
 from src.data.configuration import Configuration
-from src.data.encoder_store import FixedEncoderStore
 from src.data.enums import EncoderType
 from src.data.scenario import Scenario
 from src.parsing.toml_config import TomlConfig
 
-def scenario_analysis() -> None:
+def scenario_analysis(config: Configuration) -> None:
     # Scenario analysis
     scenario = Scenario(TomlConfig.toml_config)
     # request_number_list = np.array([1, 10e6])
     # video_count = np.array([49990, 10])
     energy_list: list[npt.NDArray[np.float64]] = []
 
-    config = Configuration(TomlConfig.toml_config)
-
     for enc_type in EncoderType:
-        enc_store = FixedEncoderStore(enc_type, config)
+        enc_store = config.fixed_encoders[enc_type]
         energy_values: list[float] = []
 
         for device_count in scenario.click_counts:
