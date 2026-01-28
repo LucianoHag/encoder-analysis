@@ -1,7 +1,10 @@
 import numpy as np
 from typing import Any
 from .enums import NetworkType
+import src.data.encoder_store as es
 
+# TODO: Consider making this instance globally available to avoid passing it around
+# alike what you've done for the TomlConfig
 class Configuration:
 
     def __init__(self, config: dict[str, Any]):
@@ -52,10 +55,6 @@ class Configuration:
         # VP_store_count: The total amount of servers that store videos for this video streaming service
         self.VP_store_count = self.VP_copy_count + self.VP_trans_count
 
-        # VP encoding/decoding power parameters
-        self.p_VP_enc = np.array(vp["power"]["enc"], dtype=np.float64)  # in W
-        self.p_VP_dec = np.array(vp["power"]["dec"], dtype=np.float64)  # in W
-
         # VP energy usage rates parameters
         vp_energy = vp["energy"]
         self.e_VP_store = vp_energy["store"]  # Wh per MB
@@ -80,3 +79,12 @@ class Configuration:
         self.p_NW_UT_0 = np.array(nw_ut_power["idle"], dtype=np.float64)  # Idle power usage in W
         self.p_NW_UT_r = np.array(nw_ut_power["rate"], dtype=np.float64)  # Power usage in W/Mbps
         self.network_type = NetworkType.FIXED_NETWORK if config["nw"]["is_fixed"] else NetworkType.MOBILE_NETWORK
+
+        # Store the dynamically configurable encoders
+        encoders = config["encoders"]
+        encoder_cfgs: list[es.EncoderConfig] = list(map(lambda x: es.EncoderConfig(x["name"], x["bit_rate"], x["power_dec"], x["power_enc"]), encoders))
+        self.encoders = es.EncoderList(encoder_cfgs, self)
+
+        # Store the fixed encoders used in the original analysis
+        fixed_encoder_cfgs = [es.EncoderConfig("LOW_ENERGY", 80, 0.719, 0.2), es.EncoderConfig("HIGH_ENERGY", 32, 24.42, 90_000)]
+        self.fixed_encoders = es.EncoderList(fixed_encoder_cfgs, self)

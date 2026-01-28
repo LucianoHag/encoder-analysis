@@ -2,12 +2,10 @@ import numpy as np
 import argparse
 from pathlib import Path
 from .analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results, plot_inverted
-from .analysis.calculate_data import calculate_datapoints
-from .analysis.crossover_analysis import crossover_analysis
+from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
 from .parsing.intensity_config import IntensityConfig
-from .data.enums import EncoderType
 from .data.configuration import Configuration
 from datetime import datetime, timedelta
 
@@ -53,22 +51,25 @@ def main():
         print("Some argument was invalid. Please double check your arguments and try again!")
         return
 
-    config = TomlConfig.load_config(args.config_file)
+    raw_config = TomlConfig.load_config(args.config_file)
+    config = Configuration(raw_config)
 
-    x_axis = np.logspace(config["meta"]["views"]["min_e"], config["meta"]["views"]["max_e"], num=args.datapoints)
-    E_showAll = calculate_datapoints(x_axis)
+    x_axis = np.logspace(raw_config["meta"]["views"]["min_e"], raw_config["meta"]["views"]["max_e"], num=args.datapoints)
+    use_fixed = raw_config["meta"]["fixed_encoders"]
+    encoder_list = config.encoders if not use_fixed else config.fixed_encoders
 
-    scenario_analysis()
-    crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY)
-    print(f"Crossover at request count: {crossover}")
+    scenario_analysis(encoder_list)
+    # crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY, config)
+    crossovers: list[tuple[int, str]] = full_crossover_analysis(encoder_list)
+    print(f"Crossover at request count: {crossovers}")
 
-    plot_results(E_showAll, x_axis, args.store_dir, np.array([crossover]))
+    plot_results(x_axis, args.store_dir, encoder_list, np.array(list(map(lambda x: x[0], crossovers))))
 
-    bar_chart_results(x_axis, args.store_dir)
+    bar_chart_results(x_axis, args.store_dir, encoder_list)
 
-    intensity_path: Path = Path(config["meta"]["emission_data_path"])
+    intensity_path: Path = Path(raw_config["meta"]["emission_data_path"])
 
-    plot_inverted(Configuration(config), args.store_dir)
+    plot_inverted(config, args.store_dir)
 
     # Only do the carbon intensity calculation if the data is downloaded
     if not intensity_path.exists():
@@ -79,17 +80,17 @@ def main():
 
     intensity = IntensityConfig(intensity_path)
 
-    config_date = config["scenario"]["date"]
+    config_date = raw_config["scenario"]["date"]
     intensity_date = datetime(config_date["year"], config_date["month"], config_date["day"])
     intensity_end = intensity_date + timedelta(days=1)
 
     time_intensity = intensity.get_intensity_range(intensity_date, intensity_end)
     # print(f"time intensity = {time_intensity}")
 
-    request_distr = np.array(config["scenario"]["request_perc"])
+    request_distr = np.array(raw_config["scenario"]["request_perc"])
     plot_time(time_intensity, request_distr, args.store_dir)
 
-    plot_emissions(x_axis, time_intensity, request_distr, args.store_dir)
+    plot_emissions(x_axis, time_intensity, request_distr, args.store_dir, encoder_list)
 
 if __name__ == "__main__":
     main()
