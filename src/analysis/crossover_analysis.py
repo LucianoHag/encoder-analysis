@@ -1,28 +1,43 @@
 import numpy as np
 
-from src.data.configuration import Configuration
-from src.data.enums import EncoderType
+from src.data.encoder_store import EncoderList, EncoderStore
 from src.parsing.toml_config import TomlConfig
 
-# TODO #2: make this work with dynamic encoder configuration
-# Have to do some double for loop madness to match each encoder with every other encoder
-# for i in range(list):
-#   for j in range(i, list):
-#      crossover_analysis(encoders[i], encoders[j])
-def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType, config: Configuration) -> int:
+def full_crossover_analysis(encoders: EncoderList) -> list[tuple[int, str]]:
+    """
+    Finds the crossover point between all encoders in the given EncoderList
+    """
+
+    # Create a list of crossover points between all encoders
+    crossover_list: list[tuple[int, str]] = []
+
+    # Iterate over all encoders in the EncoderList
+    for i, enc_store_a in enumerate(encoders):
+
+        # Pair this encoder store with every encoder after this one in the list
+        for enc_store_b in encoders.get_slice(slice(i+1)):
+            crossover = crossover_analysis(enc_store_a, enc_store_b)
+
+            # Append this crossover point only if the value is valid
+            if crossover >= 0:
+                crossover_list.append((crossover, f"{enc_store_a.name} & {enc_store_b.name}"))
+
+    return crossover_list
+
+
+def crossover_analysis(enc_a: EncoderStore, enc_b: EncoderStore) -> int:
     """
     Find the exact crossover point from encoding a being better than
     encoding b through a binary search.
+
+    A value < 0 is returned if a crossover couldn't be calculated
     """
     toml_config = TomlConfig.toml_config
 
     min_val: int = 10 ** toml_config["meta"]["views"]["min_e"]
     max_val: int = 10 ** toml_config["meta"]["views"]["max_e"]
 
-    enc_a = config.fixed_encoders[enc_type_a]
     a_vals = np.array([enc_a.calculate_energy_usage(min_val), enc_a.calculate_energy_usage(max_val)])
-
-    enc_b = config.fixed_encoders[enc_type_b]
     b_vals = np.array([enc_b.calculate_energy_usage(min_val), enc_b.calculate_energy_usage(max_val)])
 
     signs = np.sign(a_vals - b_vals)

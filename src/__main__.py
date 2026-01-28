@@ -2,12 +2,10 @@ import numpy as np
 import argparse
 from pathlib import Path
 from .analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results, plot_inverted
-from .analysis.calculate_data import calculate_datapoints
-from .analysis.crossover_analysis import crossover_analysis
+from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
 from .parsing.intensity_config import IntensityConfig
-from .data.enums import EncoderType
 from .data.configuration import Configuration
 from datetime import datetime, timedelta
 
@@ -61,10 +59,11 @@ def main():
     encoder_list = config.encoders if not use_fixed else config.fixed_encoders
 
     scenario_analysis(encoder_list)
-    crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY, config)
-    print(f"Crossover at request count: {crossover}")
+    # crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY, config)
+    crossovers: list[tuple[int, str]] = full_crossover_analysis(encoder_list)
+    print(f"Crossover at request count: {crossovers}")
 
-    plot_results(x_axis, args.store_dir, encoder_list, np.array([crossover]))
+    plot_results(x_axis, args.store_dir, encoder_list, np.array(list(map(lambda x: x[0], crossovers))))
 
     bar_chart_results(x_axis, args.store_dir, encoder_list)
 
