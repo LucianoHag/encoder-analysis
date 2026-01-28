@@ -57,15 +57,16 @@ def main():
     config = Configuration(raw_config)
 
     x_axis = np.logspace(raw_config["meta"]["views"]["min_e"], raw_config["meta"]["views"]["max_e"], num=args.datapoints)
-    E_showAll = calculate_datapoints(x_axis, config)
+    use_fixed = raw_config["meta"]["fixed_encoders"]
+    encoder_list = config.encoders if not use_fixed else config.fixed_encoders
 
-    scenario_analysis(config)
+    scenario_analysis(encoder_list)
     crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY, config)
     print(f"Crossover at request count: {crossover}")
 
-    plot_results(E_showAll, x_axis, args.store_dir, np.array([crossover]))
+    plot_results(x_axis, args.store_dir, encoder_list, np.array([crossover]))
 
-    bar_chart_results(x_axis, args.store_dir, config)
+    bar_chart_results(x_axis, args.store_dir, encoder_list)
 
     intensity_path: Path = Path(raw_config["meta"]["emission_data_path"])
 
@@ -90,7 +91,7 @@ def main():
     request_distr = np.array(raw_config["scenario"]["request_perc"])
     plot_time(time_intensity, request_distr, args.store_dir)
 
-    plot_emissions(x_axis, time_intensity, request_distr, args.store_dir, config)
+    plot_emissions(x_axis, time_intensity, request_distr, args.store_dir, encoder_list)
 
 if __name__ == "__main__":
     main()

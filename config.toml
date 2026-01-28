@@ -10,6 +10,7 @@ emission_data_path = "./data/NL_2024_hourly.csv"
 # Below values can be used in np.logspace for customization!
 views.min_e = 0 # Minimum video views exponent
 views.max_e = 7 # Maximum video views exponent
+fixed_encoders = false # Decides if the program uses fixed encoders or not
 
 [video]
 time_Rx = 7200 # Amount of time streams are received, in s
@@ -19,16 +20,22 @@ time_Tx_Rx = 0 # Amount of time streams are sent & received, in s
 
 # Dynamically specify a list of encoders
 [[encoders]]
-name = "LOW_ENERGY"
+name = "Low Energy Encoder"
 bit_rate = 80     # in Mb/s
 power_enc = 0.2   # in W
 power_dec = 0.719 # in W
 
 [[encoders]]
-name = "HIGH_ENERGY"
+name = "High Energy Encoder"
 bit_rate = 32     # Mb/s
 power_enc = 90000 # in W
 power_dec = 24.42 # in W
+
+[[encoders]]
+name = "Medium Energy Encoder"
+bit_rate = 64      # Mb/s
+power_enc = 40_000 # in W
+power_dec = 12.21  # in W
 
 # TODO #2: make the user terminal types configurable...
 [ut]

@@ -11,10 +11,15 @@ class EncoderList:
         if isinstance(key, int): # Simple integer indexing
             return self.encoders[key]
         if isinstance(key, str): # Indexing by name is also possible
-            item = [x for x in self.encoders if x.enc_cfg.name == key]
+            item = [x for x in self.encoders if x.name == key]
             return item[0]
         raise ValueError
 
+    def __iter__(self):
+        return iter(self.encoders)
+
+    def __len__(self):
+        return len(self.encoders)
 
 class EncoderConfig:
 
@@ -100,5 +105,9 @@ class EncoderStore:
         return energy * energy_intensity
 
     def __repr__(self) -> str:
-        return f"<EncoderStore object with name: {self.enc_cfg.name} and bit rate {self.enc_cfg.bit_rate} Mbps>"
+        return f"<EncoderStore object with name: {self.name} and bit rate {self.enc_cfg.bit_rate} Mbps>"
+
+    @property
+    def name(self):
+        return self.enc_cfg.name
 

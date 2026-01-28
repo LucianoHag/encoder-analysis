@@ -88,4 +88,3 @@ class Configuration:
         # Store the fixed encoders used in the original analysis
         fixed_encoder_cfgs = [es.EncoderConfig("LOW_ENERGY", 80, 0.719, 0.2), es.EncoderConfig("HIGH_ENERGY", 32, 24.42, 90_000)]
         self.fixed_encoders = es.EncoderList(fixed_encoder_cfgs, self)
-        print(self.fixed_encoders["HIGH_ENERGY"])

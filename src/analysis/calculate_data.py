@@ -1,22 +1,19 @@
 import numpy as np
 import numpy.typing as npt
 
-from src.data.configuration import Configuration
-from src.data.enums import EncoderType
+from src.data.encoder_store import EncoderList
 
 
-def calculate_datapoints(x_axis: npt.NDArray[np.float64], config: Configuration) -> list[npt.NDArray[np.float64]]:
+def calculate_datapoints(x_axis: npt.NDArray[np.float64], encoders: EncoderList) -> list[npt.NDArray[np.float64]]:
     # Initialize list to store energy results
     E_showAll: list[npt.NDArray[np.float64]] = []
 
     # Iteration parameters
-    iter_total = len(x_axis) * len(list(EncoderType))
+    iter_total = len(x_axis) * len(encoders)
     iter_nr = 0
 
     # Loop over encoder types
-    for enc_type in EncoderType:
-        enc_store = config.fixed_encoders[enc_type]
-
+    for i, enc_store in enumerate(encoders):
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[float] = list()
 
@@ -27,14 +24,14 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64], config: Configuration)
             iter_percentage = int(iter_nr/iter_total * 100)
             print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
 
-        E_showAll.insert(enc_type, np.array(energy_values, dtype=np.float64))
+        E_showAll.insert(i, np.array(energy_values, dtype=np.float64))
 
     # Move to the next line, to continue after the iteration counter
     print()
 
     return E_showAll
 
-def calculate_data_lists(x_axis: npt.NDArray[np.float64], config: Configuration) -> list[list[list[float]]]:
+def calculate_data_lists(x_axis: npt.NDArray[np.float64], encoders: EncoderList) -> list[list[list[float]]]:
     """
     The return type seems a little odd, but I'll explain each list here.
 
@@ -54,13 +51,11 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64], config: Configuration)
     E_showAll: list[list[list[float]]] = []
 
     # Iteration parameters
-    iter_total = len(x_axis) * len(list(EncoderType))
+    iter_total = len(x_axis) * len(encoders)
     iter_nr = 0
 
     # Loop over encoder types
-    for enc_type in EncoderType:
-        enc_store = config.fixed_encoders[enc_type]
-
+    for i, enc_store in enumerate(encoders):
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[list[float]] = list()
 
@@ -71,7 +66,7 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64], config: Configuration)
             iter_percentage = int(iter_nr/iter_total * 100)
             print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
 
-        E_showAll.insert(enc_type, energy_values)
+        E_showAll.insert(i, energy_values)
 
     # Move to the next line, to continue after the iteration counter
     print()

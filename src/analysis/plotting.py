@@ -4,16 +4,19 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EncoderType, EnergyOrigin
-from src.data.encoder_store import EncoderConfig, EncoderStore
+from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists
 
 
-def plot_results(E_showAll: list[npt.NDArray[np.float64]],
-                 x_axis: npt.NDArray[np.float64],
+def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
+                 encoders: EncoderList,
                  vlines: npt.NDArray[np.uint] = np.array([])):
+    # Calculate the datapoints required for this graph
+    E_showAll = calculate_datapoints(x_axis, encoders)
+
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     ax = fig.subplots(1)
@@ -22,9 +25,9 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
         if line > 0:
             ax.axvline(line)
 
-    # Plot the two lines for the high and low energy encoding
-    ax.loglog(x_axis, E_showAll[EncoderType.HIGH_ENERGY], label='High Energy Encoder', linewidth=1.5)
-    ax.loglog(x_axis, E_showAll[EncoderType.LOW_ENERGY], label='Low Energy Encoder', linewidth=1.5)
+    # Plot the lines for different encodings
+    for i, y_values in enumerate(E_showAll):
+        ax.loglog(x_axis, y_values, label=encoders[i].name, linewidth=1.5)
 
     # Set the grid lines on both axes, but remove the minor
     # grid lines for the x axis
@@ -52,7 +55,7 @@ def plot_results(E_showAll: list[npt.NDArray[np.float64]],
     fig.savefig(f"{path}/energy_consumption_plot.png")
 
 
-def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, config: Configuration) -> None:
+def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, encoders: EncoderList) -> None:
     """
     This function plots a bar graph for the given values on the x axis.
 
@@ -79,7 +82,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, config: Confi
     # dominate the energy usage as the views increase.
 
     # Get the energy usage statistics for this X axis
-    values_full = calculate_data_lists(x_axis, config)
+    values_full = calculate_data_lists(x_axis, encoders)
 
     # Create a matplotlib figure for plotting
     fig_width = 4 + 4*len(EncoderType)
@@ -99,7 +102,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, config: Confi
     # for different EncoderType's
     for i, vals in enumerate(values_full):
         values = np.array(vals)
-        axl = axs[i]
+        axl = axs[i] if len(values_full) > 1 else axs
         axr = axl.twinx()
 
 
@@ -134,7 +137,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, config: Confi
 
         axl.set_ylabel("Distribution of energy origin (%)")
         axl.legend(loc="lower right")
-        axl.set_title(f"Energy of Encoding {EncoderType(i).name}")
+        axl.set_title(f"Energy of {encoders[i].name}")
 
 
     fig.tight_layout()
@@ -177,7 +180,7 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     # Save the figure to the file system
     fig.savefig(f"{path}/time_plot.png")
 
-def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path, config: Configuration):
+def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path, encoders: EncoderList):
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     ax = fig.subplots(1)
@@ -190,13 +193,13 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
 
     print(f"Avg emissions: {avg_emissions} gCO2eq")
 
-    points = calculate_datapoints(x_axis, config)
+    points = calculate_datapoints(x_axis, encoders)
     for i, _arr in enumerate(points):
         points[i] *= avg_emissions
 
-    # Plot the two lines for the high and low energy encoding
-    ax.loglog(x_axis, points[EncoderType.HIGH_ENERGY], label='High Energy Encoder', linewidth=1.5)
-    ax.loglog(x_axis, points[EncoderType.LOW_ENERGY], label='Low Energy Encoder', linewidth=1.5)
+    # Plot the lines for the different encodings
+    for i, y_values in enumerate(points):
+        ax.loglog(x_axis, y_values, label=encoders[i].name, linewidth=1.5)
 
     # Set the grid lines on both axes, but remove the minor
     # grid lines for the x axis
@@ -240,10 +243,10 @@ def plot_inverted(config: Configuration, path: Path):
     """
 
     num_pts = 32
-    enc_p_min = min(map(lambda enc: enc.enc_cfg.p_enc, config.encoders.encoders))
-    enc_p_max = max(map(lambda enc: enc.enc_cfg.p_enc, config.encoders.encoders))
-    dec_p_min = min(map(lambda enc: enc.enc_cfg.p_dec, config.encoders.encoders))
-    dec_p_max = max(map(lambda enc: enc.enc_cfg.p_dec, config.encoders.encoders))
+    enc_p_min = min(map(lambda enc: enc.enc_cfg.p_enc, config.encoders))
+    enc_p_max = max(map(lambda enc: enc.enc_cfg.p_enc, config.encoders))
+    dec_p_min = min(map(lambda enc: enc.enc_cfg.p_dec, config.encoders))
+    dec_p_max = max(map(lambda enc: enc.enc_cfg.p_dec, config.encoders))
     # min_enc_power = map(lambda enc: enc., config.encoders)
     enc_powers = np.geomspace(enc_p_min, enc_p_max, num=num_pts)
     dec_powers = np.geomspace(dec_p_min, dec_p_max, num=num_pts)

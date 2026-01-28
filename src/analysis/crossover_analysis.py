@@ -4,6 +4,11 @@ from src.data.configuration import Configuration
 from src.data.enums import EncoderType
 from src.parsing.toml_config import TomlConfig
 
+# TODO #2: make this work with dynamic encoder configuration
+# Have to do some double for loop madness to match each encoder with every other encoder
+# for i in range(list):
+#   for j in range(i, list):
+#      crossover_analysis(encoders[i], encoders[j])
 def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType, config: Configuration) -> int:
     """
     Find the exact crossover point from encoding a being better than
