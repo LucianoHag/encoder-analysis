@@ -1,13 +1,14 @@
 import numpy as np
 import argparse
 from pathlib import Path
-from .analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results
+from .analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results, plot_inverted
 from .analysis.calculate_data import calculate_datapoints
 from .analysis.crossover_analysis import crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
 from .parsing.intensity_config import IntensityConfig
 from .data.enums import EncoderType
+from .data.configuration import Configuration
 from datetime import datetime, timedelta
 
 NUM_DATAPOINTS = 32
@@ -66,6 +67,8 @@ def main():
     bar_chart_results(x_axis, args.store_dir)
 
     intensity_path: Path = Path(config["meta"]["emission_data_path"])
+
+    plot_inverted(Configuration(config), args.store_dir)
 
     # Only do the carbon intensity calculation if the data is downloaded
     if not intensity_path.exists():

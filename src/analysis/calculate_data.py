@@ -2,7 +2,7 @@ import numpy as np
 import numpy.typing as npt
 
 from src.data.configuration import Configuration
-from src.data.encoder_store import EncoderStore
+from src.data.encoder_store import FixedEncoderStore
 from src.data.enums import EncoderType
 from src.parsing.toml_config import TomlConfig
 
@@ -20,7 +20,7 @@ def calculate_datapoints(x_axis: npt.NDArray[np.float64]) -> list[npt.NDArray[np
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        enc_store = EncoderStore(enc_type, config)
+        enc_store = FixedEncoderStore(enc_type, config)
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[float] = list()
@@ -67,7 +67,7 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64]) -> list[list[list[floa
 
     # Loop over encoder types
     for enc_type in EncoderType:
-        enc_store = EncoderStore(enc_type, config)
+        enc_store = FixedEncoderStore(enc_type, config)
 
         # Create an empty list for the energy values calculated in loop below
         energy_values: list[list[float]] = list()

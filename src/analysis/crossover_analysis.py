@@ -1,7 +1,7 @@
 import numpy as np
 
 from src.data.configuration import Configuration
-from src.data.encoder_store import EncoderStore
+from src.data.encoder_store import FixedEncoderStore
 from src.data.enums import EncoderType
 from src.parsing.toml_config import TomlConfig
 
@@ -17,10 +17,10 @@ def crossover_analysis(enc_type_a: EncoderType, enc_type_b: EncoderType) -> int:
 
     config = Configuration(toml_config)
 
-    enc_a = EncoderStore(enc_type_a, config)
+    enc_a = FixedEncoderStore(enc_type_a, config)
     a_vals = np.array([enc_a.calculate_energy_usage(min_val), enc_a.calculate_energy_usage(max_val)])
 
-    enc_b = EncoderStore(enc_type_b, config)
+    enc_b = FixedEncoderStore(enc_type_b, config)
     b_vals = np.array([enc_b.calculate_energy_usage(min_val), enc_b.calculate_energy_usage(max_val)])
 
     signs = np.sign(a_vals - b_vals)

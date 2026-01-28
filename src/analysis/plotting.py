@@ -4,6 +4,8 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EncoderType, EnergyOrigin
+from src.data.encoder_store import EncoderConfig, EncoderStore
+from src.data.configuration import Configuration
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists
 
@@ -226,4 +228,76 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
 
     # Save the figure to the file system
     fig.savefig(f"{path}/emissions_plot.png")
+
+def plot_inverted(config: Configuration, path: Path):
+    """
+    This function plots an inverted graph compared to the "normal"
+    graph that plots total energy usage against the number of views,
+    with distinct lines for distinct encoders.
+
+    The inverted graphs plots the total energy use against the energy use of
+    the encoder, with distinct lines for different amounts of video views.
+    """
+
+    num_pts = 32
+    enc_powers = np.geomspace(np.min(config.p_VP_enc), np.max(config.p_VP_enc), num=num_pts)
+    dec_powers = np.geomspace(np.min(config.p_VP_enc), np.max(config.p_VP_dec), num=num_pts)
+    # Bit rates min/max values taken from: https://support.google.com/youtube/answer/2853702?hl=en
+    # For a 4k60 video, which is what the authors assume in their paper
+    bit_rates = np.geomspace(10, 40, num=num_pts)
+
+    enc_stores: list[EncoderStore] = []
+    for i, enc_power in enumerate(enc_powers):
+        cfg = EncoderConfig(name=str(enc_power), bit_rate=bit_rates[i], p_VP_dec=dec_powers[i], p_VP_enc=enc_power)
+        store = EncoderStore(enc_config=cfg, config=config)
+        enc_stores.append(store)
+
+    # From 10_000 onwards, there's no effect anymore...
+    # So we limit the video views to 1000 maximum
+    video_views = np.logspace(0, 3, base=10, num=4) # Max = 1000
+    # video_views = np.logspace(0, 2, base=10, num=3) # Max = 100, good for non-log graph
+
+
+    # For each video_view in the video_views list, create a list of energy usage values
+    # by mapping over the list of enc_stores and calculating the energy usage for this number
+    # of video views.
+
+    # y_values turns out to be a 2d list, where the first dimension is the number of video views,
+    # and has the same length as the video_views list, and the second dimension is the same length
+    # as the enc_stores list, storing the energy usage for that encoder with that many views
+    y_values = list(map(lambda x: list(map(lambda y: y.calculate_energy_usage(x), enc_stores)), video_views))
+
+    # Plot results
+    fig = plt.figure(figsize=(12, 6))
+    axes = fig.subplots(1, 2)
+
+    # Plot each list of y values in two separate plots
+    for i, y_axis in enumerate(y_values):
+        axes[0].loglog(enc_powers, y_axis, label=f"{video_views[i]:.0f}")
+        axes[1].semilogx(enc_powers, y_axis, label=f"{video_views[i]:.0f}")
+
+    # Add labels and format the axes for both graphs
+    for ax in axes:
+        # Format the ticks on both the x and y axis
+        ax.yaxis.set_major_formatter(mticker.EngFormatter("Wh"))
+        ax.xaxis.set_major_formatter(mticker.EngFormatter("W"))
+
+        # Set the labels for both axes
+        ax.set_xlabel('Encoder power use')
+        ax.set_ylabel('Total energy use')
+
+        # Set the grid lines on both axes, but remove the minor
+        # grid lines for the x axis
+        ax.grid(True, which='both')
+        ax.grid(False, which="minor", axis="x")
+
+        # Set a legend and a title
+        ax.legend(loc='upper left')
+
+    # Give both graphs a unique title
+    axes[0].set_title('Loglog Inverted graph')
+    axes[1].set_title('Semi-log (x) Inverted graph')
+
+    # Save the figure to the file system
+    fig.savefig(f"{path}/inverted_graph.png")
 

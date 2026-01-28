@@ -2,7 +2,7 @@ import numpy as np
 import numpy.typing as npt
 
 from src.data.configuration import Configuration
-from src.data.encoder_store import EncoderStore
+from src.data.encoder_store import FixedEncoderStore
 from src.data.enums import EncoderType
 from src.data.scenario import Scenario
 from src.parsing.toml_config import TomlConfig
@@ -17,7 +17,7 @@ def scenario_analysis() -> None:
     config = Configuration(TomlConfig.toml_config)
 
     for enc_type in EncoderType:
-        enc_store = EncoderStore(enc_type, config)
+        enc_store = FixedEncoderStore(enc_type, config)
         energy_values: list[float] = []
 
         for device_count in scenario.click_counts:
