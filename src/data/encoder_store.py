@@ -78,7 +78,7 @@ class EncoderStore:
         E_VP_Tx = self.c.eta_VP * VP_Tx_count * self.B_r * self.c.e_VP_Rx
 
         # E_NW_UT: the energy usage for the network nodes dealing with user requests (in kWh)
-        # First line: The amount of devices multiplied with the array of devices receiving, transmitting and doing both, miltiplied with the time this is done for
+        # First line: The amount of devices multiplied with the array of devices receiving, transmitting and doing both, multiplied with the time this is done for
         # Second line: The network power usage as a linear, E = ax + b, function, where x is the bit rate, and a and b are customizable parameters based on the type of network used
         E_NW_UT = np.sum(device_count * (self.c.UT_Rx_count * self.c.time_Rx + self.c.UT_Tx_count * self.c.time_Tx + self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx) *
                         (self.c.p_NW_UT_0[self.c.network_type] + self.c.p_NW_UT_r[self.c.network_type] * self.bit_rate)) / 3600

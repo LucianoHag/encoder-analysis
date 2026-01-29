@@ -37,7 +37,7 @@ class Configuration:
         p_ut = ut["power"]
         self.p_UT_0 = np.array(p_ut["idle"], dtype=np.float64)  # in W
         self.p_UT_Rx = np.array(p_ut["Rx"], dtype=np.float64)   # in W
-        self.p_UT_Tx = np.array(p_ut["Rx"], dtype=np.float64)   # in W
+        self.p_UT_Tx = np.array(p_ut["Tx"], dtype=np.float64)   # in W
 
         ## VP parameters
         # VP server parameters
