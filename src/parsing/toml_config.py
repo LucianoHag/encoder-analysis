@@ -11,13 +11,6 @@ class TomlConfig:
         config = load(toml_path)
         cls.toml_config = config
 
-        # global toml_config
-        # print(f"global config: {toml_config}")
-        # toml_config = config
-        # print(f"global config: {toml_config}")
-        # for key, val in config.items():
-        #     toml_config[key] = val
-
         return config
 
     @classmethod

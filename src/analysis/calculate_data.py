@@ -36,7 +36,7 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64], encoders: EncoderList)
     The return type seems a little odd, but I'll explain each list here.
 
     ```
-    i = 0 -> EncoderType(0) -> EncoderType(i)
+    i = 0 -> encoders[0] -> encoders[i]
     j = 0 -> x_axis[0] -> x_axis[j]
     k = 0 -> EnergyOrigin(0) -> EnergyOrigin(k)
     return_val = calculate_data_dicts(x_axis)

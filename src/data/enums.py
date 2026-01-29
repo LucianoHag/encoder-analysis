@@ -2,17 +2,19 @@ from enum import IntEnum
 
 ## Enum definitions
 
-class EncoderType(IntEnum):
-    LOW_ENERGY = 0
-    HIGH_ENERGY = 1
+# Legacy enum for fixed encoder types:
+# class EncoderType(IntEnum):
+#     LOW_ENERGY = 0
+#     HIGH_ENERGY = 1
 
 class NetworkType(IntEnum):
     FIXED_NETWORK = 0
     MOBILE_NETWORK = 1
 
+# TODO #16: See if there's any use for this enum
+# Enum might be made configurable through the Enum functional API:
+# https://docs.python.org/3/howto/enum.html#functional-api
 # class UserTerminalType(IntEnum):
-#     # TODO #2: make configurable as well
-#     # https://docs.python.org/3/howto/enum.html#functional-api
 #     SMARTPHONE = 0
 #     TABLET = 1
 #     LAPTOP = 2

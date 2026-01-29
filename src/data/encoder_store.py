@@ -1,5 +1,5 @@
 import numpy as np
-from .enums import EncoderType, NetworkType, EnergyOrigin
+from .enums import NetworkType, EnergyOrigin
 import src.data.configuration as cfg
 
 class EncoderList:

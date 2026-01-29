@@ -3,7 +3,7 @@ import numpy.typing as npt
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
-from src.data.enums import EncoderType, EnergyOrigin
+from src.data.enums import EnergyOrigin
 from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
 from src.parsing.toml_config import TomlConfig
@@ -85,10 +85,10 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, encoders: Enc
     values_full = calculate_data_lists(x_axis, encoders)
 
     # Create a matplotlib figure for plotting
-    fig_width = 4 + 4*len(EncoderType)
+    fig_width = 4 + 4*len(encoders)
     fig = plt.figure(figsize=(fig_width, 6))
     axs = fig.subplots(1, len(values_full))
-    # fig_height = 4 + 4*len(EncoderType)
+    # fig_height = 4 + 4*len(encoders)
     # fig = plt.figure(figsize=(6, fig_height))
     # axs = fig.subplots(len(values_full), 1)
 
@@ -99,7 +99,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, encoders: Enc
 
     # Loop through the values_full array, each entry
     # in this full list represents the energy usages
-    # for different EncoderType's
+    # for different encoders
     for i, vals in enumerate(values_full):
         values = np.array(vals)
         axl = axs[i] if len(values_full) > 1 else axs

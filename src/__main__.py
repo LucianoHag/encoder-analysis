@@ -59,7 +59,6 @@ def main():
     encoder_list = config.encoders if not use_fixed else config.fixed_encoders
 
     scenario_analysis(encoder_list)
-    # crossover: int = crossover_analysis(EncoderType.LOW_ENERGY, EncoderType.HIGH_ENERGY, config)
     crossovers: list[tuple[int, str]] = full_crossover_analysis(encoder_list)
     print(f"Crossover at request count: {crossovers}")
 

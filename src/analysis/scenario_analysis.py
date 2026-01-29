@@ -1,9 +1,7 @@
 import numpy as np
 import numpy.typing as npt
 
-from src.data.configuration import Configuration
 from src.data.encoder_store import EncoderList
-from src.data.enums import EncoderType
 from src.data.scenario import Scenario
 from src.parsing.toml_config import TomlConfig
 
