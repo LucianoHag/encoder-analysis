@@ -110,7 +110,7 @@ class EncoderStore:
         return energy * energy_intensity
 
     def __repr__(self) -> str:
-        return f"<EncoderStore object with name: {self.name} and bit rate {self.enc_cfg.bit_rate} Mbps>"
+        return f"<EncoderStore object with name: {self.name} and bit rate {self.enc_cfg.bit_rate:.2f} Mbps>"
 
     @property
     def name(self):

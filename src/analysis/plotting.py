@@ -256,7 +256,7 @@ def plot_inverted(config: Configuration, path: Path):
 
     enc_stores: list[EncoderStore] = []
     for i, enc_power in enumerate(enc_powers):
-        cfg = EncoderConfig(name=str(enc_power), bit_rate=bit_rates[i], p_dec=dec_powers[i], p_enc=enc_power)
+        cfg = EncoderConfig(name=f"{enc_power:.2f}", bit_rate=bit_rates[i], p_dec=dec_powers[i], p_enc=enc_power)
         store = EncoderStore(enc_config=cfg, config=config)
         enc_stores.append(store)
 
