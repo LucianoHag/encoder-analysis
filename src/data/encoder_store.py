@@ -2,30 +2,6 @@ import numpy as np
 from .enums import NetworkType, EnergyOrigin
 import src.data.configuration as cfg
 
-class EncoderList:
-
-    def __init__(self, cfgs: list[EncoderConfig], config: cfg.Configuration) -> None:
-        self.encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
-
-    def __getitem__(self, key) -> EncoderStore:
-        if isinstance(key, int): # Simple integer indexing
-            return self.encoders[key]
-        elif isinstance(key, str): # Indexing by name is also possible
-            item = [x for x in self.encoders if x.name == key]
-            return item[0]
-        raise ValueError
-
-    # Would've been nice to have had in __getitem__(), but dealing
-    # with two separate return types is annoying so yeah, separate function it is lol
-    def get_slice(self, slice: slice) -> list[EncoderStore]:
-        return self.encoders[slice]
-
-    def __iter__(self):
-        return iter(self.encoders)
-
-    def __len__(self):
-        return len(self.encoders)
-
 class EncoderConfig:
 
     def __init__(self, name: str, bit_rate: float, p_dec: float, p_enc: float):
@@ -115,4 +91,28 @@ class EncoderStore:
     @property
     def name(self):
         return self.enc_cfg.name
+
+class EncoderList:
+
+    def __init__(self, cfgs: list[EncoderConfig], config: cfg.Configuration) -> None:
+        self.encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
+
+    def __getitem__(self, key) -> EncoderStore:
+        if isinstance(key, int): # Simple integer indexing
+            return self.encoders[key]
+        elif isinstance(key, str): # Indexing by name is also possible
+            item = [x for x in self.encoders if x.name == key]
+            return item[0]
+        raise ValueError
+
+    # Would've been nice to have had in __getitem__(), but dealing
+    # with two separate return types is annoying so yeah, separate function it is lol
+    def get_slice(self, slice: slice) -> list[EncoderStore]:
+        return self.encoders[slice]
+
+    def __iter__(self):
+        return iter(self.encoders)
+
+    def __len__(self):
+        return len(self.encoders)
 

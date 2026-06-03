@@ -44,7 +44,7 @@ def validate_args(parser: argparse.ArgumentParser) -> argparse.Namespace | None:
 
     return args
 
-def main():
+def main() -> None:
     parser = create_parser()
     args = validate_args(parser)
     if args is None:
