@@ -97,10 +97,12 @@ class EncoderList:
     def __init__(self, cfgs: list[EncoderConfig], config: cfg.Configuration) -> None:
         self.encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
 
-    def __getitem__(self, key) -> EncoderStore:
-        if isinstance(key, int): # Simple integer indexing
+    def __getitem__(self, key: int | str) -> EncoderStore:
+        # Simple integer indexing
+        if isinstance(key, int):
             return self.encoders[key]
-        elif isinstance(key, str): # Indexing by name is also possible
+        # Indexing by name is also possible
+        elif isinstance(key, str):
             item = [x for x in self.encoders if x.name == key]
             return item[0]
         raise ValueError
