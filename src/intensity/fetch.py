@@ -4,17 +4,18 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
+from src.parsing.toml_config import TomlConfig
 
 import requests
 
 BASE_API_URL = "https://grid.deknijf.com/v1/"
 
+class IntensityMoment:
 
-@dataclass(frozen=True, slots=True)
-class CountryInfo:
-    code: str
-    name: str
-    bidding_zone: str
+    def __init__(self, timestamp: datetime, country: str):
+        self.timestamp = timestamp
+        self.country = country
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +25,11 @@ class IntensityDataPoint:
     generation_mix: dict[str, float]
     is_estimated: bool = False
 
+    def __repr__(self) -> str:
+        return f"<IntensityDataPoint for {self.timestamp.isoformat(timespec='hours')} with intensity {self.intensity} gCO2eq/kWh>"
+
+    def __str__(self) -> str:
+        return f"{self.intensity} gCO2eq/kWh at {self.timestamp}"
 
 @dataclass(frozen=True, slots=True)
 class IntensityResponse:
@@ -36,6 +42,54 @@ class IntensityResponse:
     method: str
     data: list[IntensityDataPoint]
     metadata: dict[str, Any]
+
+    def __getitem__(self, key: int) -> IntensityDataPoint:
+        """
+        Allow hourly indexing of the data!
+        """
+        return self.data[key]
+
+    def __iter__(self):
+        return iter(self.data)
+
+    def __add__(self, other: IntensityResponse) -> IntensityResponse:
+        if self.country != other.country:
+            raise ValueError("Cannot add IntensityResponses from different countries")
+        if self.granularity != other.granularity:
+            raise ValueError("Cannot add IntensityResponses with different granularities")
+        if self.unit != other.unit:
+            raise ValueError("Cannot add IntensityResponses with different units")
+
+        combined_data = self.data + other.data
+        combined_data.sort(key=lambda x: x.timestamp)
+
+        return IntensityResponse(
+            country=self.country,
+            bidding_zone=self.bidding_zone,
+            start=min(self.start, other.start),
+            end=max(self.end, other.end),
+            granularity=self.granularity,
+            unit=self.unit,
+            method=self.method,
+            data=combined_data,
+            metadata={**self.metadata, **other.metadata},
+        )
+
+    def get_slice(self, start: datetime, end: datetime | None = None) -> IntensityResponse:
+        if end is None:
+            end = self.end
+        sliced_data = [point for point in self.data if start <= point.timestamp < end]
+        return IntensityResponse(
+            country=self.country,
+            bidding_zone=self.bidding_zone,
+            start=start,
+            end=end,
+            granularity=self.granularity,
+            unit=self.unit,
+            method=self.method,
+            data=sliced_data,
+            metadata=self.metadata,
+        )
 
 
 def _request_json(
@@ -66,14 +120,6 @@ def _to_utc_isoformat(value: datetime) -> str:
     return value.isoformat().replace("+00:00", "Z")
 
 
-def _parse_country_info(raw_country: dict[str, Any]) -> CountryInfo:
-    return CountryInfo(
-        code=str(raw_country["code"]),
-        name=str(raw_country["name"]),
-        bidding_zone=str(raw_country["bidding_zone"]),
-    )
-
-
 def _parse_data_point(raw_point: dict[str, Any]) -> IntensityDataPoint:
     generation_mix = {
         str(key): float(value)
@@ -102,25 +148,20 @@ def _parse_intensity_response(raw_response: dict[str, Any]) -> IntensityResponse
 
 
 @lru_cache(maxsize=1)
-def _load_countries() -> tuple[CountryInfo, ...]:
+# def _load_countries() -> tuple[CountryInfo, ...]:
+def _load_countries() -> dict[str, str]:
     raw_response = _request_json("countries")
-    return tuple(
-        _parse_country_info(country) for country in raw_response.get("countries", [])
-    )
+    countries = {country["code"]: country["name"] for country in raw_response.get("countries", [])}
+    return countries
 
 
-def get_countries(refresh: bool = False) -> list[CountryInfo]:
+def get_countries(filter: bool, refresh: bool = False) -> list[str]:
     if refresh:
         _load_countries.cache_clear()
-    return list(_load_countries())
-
-
-def get_country_name_map(refresh: bool = False) -> dict[str, str]:
-    return {country.code: country.name for country in get_countries(refresh=refresh)}
-
-
-def get_country_lookup(refresh: bool = False) -> dict[str, CountryInfo]:
-    return {country.code: country for country in get_countries(refresh=refresh)}
+    config = TomlConfig.toml_config
+    countries = config.get("scenario", {}).get("countries", [])
+    all_countries = list(_load_countries().keys())
+    return [country for country in countries if country in all_countries]
 
 
 def normalize_country_code(country: str) -> str:
@@ -128,11 +169,11 @@ def normalize_country_code(country: str) -> str:
     if not normalized:
         raise ValueError("country must not be empty")
 
-    available_codes = get_country_lookup()
+    available_codes = get_countries(False)
     if normalized not in available_codes:
         supported = ", ".join(sorted(available_codes))
         raise ValueError(
-            f"Unknown country or bidding zone '{country}'. Supported values: {supported}"
+            f"Unknown country '{country}'. Supported values: {supported}"
         )
     return normalized
 
@@ -145,7 +186,7 @@ def fetch_latest_intensity(country: str) -> IntensityResponse:
     return _parse_intensity_response(raw_response)
 
 
-def fetch_intensity_range(
+def _fetch_intensity_range(
     country: str, start: datetime, end: datetime
 ) -> IntensityResponse:
     if end <= start:
@@ -162,11 +203,11 @@ def fetch_intensity_range(
     )
     return _parse_intensity_response(raw_response)
 
-
+@lru_cache(maxsize=None)
 def fetch_intensity_for_date(country: str, day: date) -> IntensityResponse:
     start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     end = start + timedelta(days=1)
-    return fetch_intensity_range(country, start, end)
+    return _fetch_intensity_range(country, start, end)
 
 
 def fetch_intensity(
@@ -182,4 +223,4 @@ def fetch_intensity(
             "start and end must either both be provided or both be omitted"
         )
 
-    return fetch_intensity_range(country, start, end)
+    return _fetch_intensity_range(country, start, end)

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import numpy as np
 import numpy.typing as npt
 import matplotlib.pyplot as plt
@@ -7,7 +9,8 @@ from src.data.enums import EnergyOrigin
 from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
 from src.parsing.toml_config import TomlConfig
-from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists
+from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical
+from src.intensity.fetch import get_countries
 
 
 def plot_results(x_axis: npt.NDArray[np.float64],
@@ -308,4 +311,39 @@ def plot_inverted(config: Configuration, path: Path):
 
     # Save the figure to the file system
     fig.savefig(f"{path}/inverted_graph.png")
+
+
+def plot_hourly_emissions(encoders: EncoderList, path: Path):
+
+    x_axis = np.arange(24, dtype=np.float64) + 1
+
+    intensity = calculate_emission_data_diurnal(x_axis, datetime(2026, 6, 8), "DE", encoders[0])
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+    ax.plot(x_axis, intensity, label="Emissions", linewidth=1.5)
+    ax.set_xlabel("Hour of the day")
+    ax.set_ylabel("Emissions (gCO2eq)")
+
+    ax.set_title("Emissions over the course of a day")
+    ax.grid(True, which='major', axis="x")
+    ax.legend(loc="upper left")
+
+    fig.savefig(f"{path}/hourly_emissions.png")
+
+def plot_geo_emissions(encoders: EncoderList, path: Path):
+    x_axis = get_countries(True)
+    intensity = calculate_emission_data_geographical(x_axis, datetime(2026, 6, 8), encoders[0])
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+    ax.bar(x_axis, intensity, label="Emissions")
+    ax.set_xlabel("Country")
+    ax.set_ylabel("Emissions (gCO2eq)")
+
+    ax.set_title("Emissions over different countries")
+    ax.grid(True, which='major', axis="x")
+    ax.legend(loc="upper left")
+
+    fig.savefig(f"{path}/country_emissions.png")
 

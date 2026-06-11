@@ -1,7 +1,13 @@
+from logging import config
+from typing import Any
+
 import numpy as np
+import numpy.typing as npt
 import argparse
 from pathlib import Path
-from .analysis.plotting import plot_emissions, plot_results, plot_time, bar_chart_results, plot_inverted
+
+from src.data.encoder_store import EncoderList
+from .analysis.plotting import plot_emissions, plot_geo_emissions, plot_results, plot_time, bar_chart_results, plot_inverted, plot_hourly_emissions
 from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
@@ -52,8 +58,15 @@ def main() -> None:
         return
 
     raw_config = TomlConfig.load_config(args.config_file)
-    config = Configuration(raw_config)
 
+
+    x_axis, encoder_list = plot_energy_usages(raw_config, args)
+    # do_emissions(raw_config, args, x_axis, encoder_list)
+    plot_hourly_emissions(encoder_list, args.store_dir)
+    plot_geo_emissions(encoder_list, args.store_dir)
+
+def plot_energy_usages(raw_config: dict[str, Any], args: argparse.Namespace) -> tuple[npt.NDArray[np.float64], EncoderList]:
+    config = Configuration(raw_config)
     x_axis = np.logspace(raw_config["meta"]["views"]["min_e"], raw_config["meta"]["views"]["max_e"], num=args.datapoints)
     use_fixed = raw_config["meta"]["fixed_encoders"]
     encoder_list = config.encoders if not use_fixed else config.fixed_encoders
@@ -66,15 +79,22 @@ def main() -> None:
 
     bar_chart_results(x_axis, args.store_dir, encoder_list)
 
-    intensity_path: Path = Path(raw_config["meta"]["emission_data_path"])
-
     plot_inverted(config, args.store_dir)
+
+    return x_axis, encoder_list
+
+def do_emissions(raw_config: dict[str, Any], args: argparse.Namespace, x_axis: npt.NDArray[np.float64], encoder_list: EncoderList) -> None:
+    intensity_path_raw = raw_config["meta"].get("emission_data_path", None)
+
+    if intensity_path_raw is None:
+        no_emission_data()
+        return
+
+    intensity_path = Path(intensity_path_raw)
 
     # Only do the carbon intensity calculation if the data is downloaded
     if not intensity_path.exists():
-        print("Couldn't find the emission data .csv file, so no carbon intensity calculation is performed.")
-        print("If you want to calculate carbon intensity, make sure put a valid path into [meta.emission_data_path] of your config file.")
-        print("For more info on where to find this hourly carbon intensity data, checkout the installation section of the README!")
+        no_emission_data()
         return
 
     intensity = IntensityConfig(intensity_path)
@@ -90,6 +110,12 @@ def main() -> None:
     plot_time(time_intensity, request_distr, args.store_dir)
 
     plot_emissions(x_axis, time_intensity, request_distr, args.store_dir, encoder_list)
+
+
+def no_emission_data():
+    print("Couldn't find the emission data .csv file, so no carbon intensity calculation is performed.")
+    print("If you want to calculate carbon intensity, make sure put a valid path into [meta.emission_data_path] of your config file.")
+    print("For more info on where to find this hourly carbon intensity data, checkout the installation section of the README!")
 
 if __name__ == "__main__":
     main()

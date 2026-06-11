@@ -1,7 +1,8 @@
-from .fetch import fetch_intensity
-from datetime import datetime
-from enum import Enum
+from .fetch import IntensityResponse, fetch_intensity, fetch_intensity_for_date
+from datetime import date, datetime, timedelta
 from ..parsing.toml_config import TomlConfig
+from functools import lru_cache
+from .config import IntensityConfig, TemporalGroup
 
 # TODO:
 # Allow for multiplication of energy usage with carbon intensity to get emissions values.
@@ -17,32 +18,54 @@ from ..parsing.toml_config import TomlConfig
 # --> This function will fetch the intensity data for the specified country and time range based on the configuration & return an EnergyIntensity object
 # 3. Add an Enum to represent the different temporal groups, and pass this as parameter to the function that creates the EnergyIntensity object
 
-class TemporalGroup(Enum):
-    REAL_TIME = "real_time"
-    PRE_PROCESSED = "pre_processed"
-    DISTRIBUTION = "distribution"
-    CONTINOUS = "continuous"
-
 class EnergyIntensity:
 
-    def __init__(self, country: str, time_range: tuple[datetime, datetime]):
+    # def __init__(self, country: str, time_range: tuple[datetime, datetime]):
+    def __init__(self, country: str, intensity_data: IntensityResponse):
         self.country = country
-        self.time_range = time_range
-        self.intensity_data = fetch_intensity(country, time_range[0], time_range[1])
+        self.intensity_data = intensity_data
 
     def __mul__(self, energy_usage: float) -> float:
         # TODO: Implement the actual multiplication logic, which will depend on how the intensity data is structured and how we want to average it over the time range
         intensity = self.intensity_data.data[0].intensity
         return energy_usage * intensity
 
-def create_energy_intensity(temporal_group: TemporalGroup) -> EnergyIntensity:
-    # config = TomlConfig.toml_config
+    def __rmul__(self, energy_usage: float) -> float:
+        return self.__mul__(energy_usage)
 
-    # Hard-coded stuff for now...
-    country = "NL"
-    time_range = datetime(2026, 1, 1, 12), datetime(2026, 1, 2, 12)
-    return EnergyIntensity(country, time_range)
+    def __imul__(self, energy_usage: float) -> float:
+        return self.__mul__(energy_usage)
 
+    def __truediv__(self, other: float) -> float:
+        intensity = self.intensity_data.data[0].intensity
+        return intensity / other
+
+    def __itruediv__(self, other: float) -> float:
+        return self.__truediv__(other)
+
+    def __rtruediv__(self, other: float) -> float:
+        intensity = self.intensity_data.data[0].intensity
+        return other / intensity
+
+@lru_cache(maxsize=None)
+# def create_energy_intensity(temporal_group: TemporalGroup, config: IntensityConfig | None = None) -> EnergyIntensity:
+def create_energy_intensity(temporal_group: TemporalGroup, config: IntensityConfig | None = None) -> float:
+
+    if config is None:
+        config = IntensityConfig.get_default_config()
+    start_date = date(config.date.year, config.date.month, config.date.day)
+
+    intensity = fetch_intensity_for_date(config.country, start_date)
+    hour = config.hours[temporal_group.value]
+
+    # intensity_pt2 = fetch_intensity_for_date(config.country, start_date + timedelta(days=1))
+    # print(f"Fetched intensity data for {config.country} on {start_date}")
+    # print(f"Intensity data: {intensity.data}")
+    # intensity = intensity_pt1 + intensity_pt2
+    # intensity = intensity.get_slice(datetime.combine(start_date, config.hours[temporal_group]))
+    # intensity_data = fetch_intensity(config.country, start_date, end_date)
+
+    return intensity[hour].intensity # TODO: this is a hack to get the intensity for the specific hour, should be replaced with a proper implementation that averages over the time range of the operation
 
 def get_length(temporal_group: TemporalGroup) -> int:
     config = TomlConfig.toml_config
@@ -53,9 +76,7 @@ def get_length(temporal_group: TemporalGroup) -> int:
         return config.get("video", {}).get("time_Rx", 0)
     elif temporal_group == TemporalGroup.DISTRIBUTION:
         return config.get("video", {}).get("time_Tx", 0)
-    elif temporal_group == TemporalGroup.CONTINOUS:
+    else:  ## temporal_group == TemporalGroup.CONTINOUS
         return 86400 # 24 hours in seconds
-
-
 
 

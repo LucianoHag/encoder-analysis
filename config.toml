@@ -6,10 +6,11 @@
 # print progress bar? Print variables? etc.
 datapoints = 8
 image_path = "./images/"
-emission_data_path = "./data/NL_2024_hourly.csv"
+# emission_data_path = "./data/NL_2024_hourly.csv"
 # Below values can be used in np.logspace for customization!
 views.min_e = 0 # Minimum video views exponent
-views.max_e = 7 # Maximum video views exponent
+# views.max_e = 7 # Maximum video views exponent
+views.max_e = 6        # Maximum video views exponent
 fixed_encoders = false # Decides if the program uses fixed encoders or not
 
 [video]
@@ -18,58 +19,103 @@ time_Tx = 7200 # Amount of time streams are sent, in s
 # `time_Tx_Rx` is currently unused
 time_Tx_Rx = 0 # Amount of time streams are sent & received, in s
 
-# Dynamically specify a list of encoders
-[[encoders]]
-name = "Low Energy Encoder"
-bit_rate = 80     # in Mb/s
-power_enc = 0.2   # in W
-power_dec = 0.719 # in W
+## Low & High energy encoder correspond to the original encoders from the paper
+# # Dynamically specify a list of encoders
+# [[encoders]]
+# name = "Low Energy Encoder"
+# bit_rate = 80               # in Mb/s
+# power_enc = 0.2             # in J/s_video
+# power_dec = 0.719           # in J/s_video
+
+# [[encoders]]
+# name = "High Energy Encoder"
+# bit_rate = 32                # Mb/s
+# power_enc = 90000            # in J/s_video
+# power_dec = 24.42            # in J/s_video
+
+# [[encoders]]
+# name = "Medium Energy Encoder"
+# bit_rate = 64                  # Mb/s
+# power_enc = 40_000             # in J/s_video
+# power_dec = 12.21              # in J/s_video
 
 [[encoders]]
-name = "High Energy Encoder"
-bit_rate = 32     # Mb/s
-power_enc = 90000 # in W
-power_dec = 24.42 # in W
+name = "AV1-4 47"
+bit_rate = 0.6    # Mb/s
+power_enc = 105   # J/s_video
+power_dec = 5     # J/s_video
 
 [[encoders]]
-name = "Medium Energy Encoder"
-bit_rate = 64      # Mb/s
-power_enc = 40_000 # in W
-power_dec = 12.21  # in W
+name = "AV1-4 23"
+bit_rate = 2.6    # Mb/s
+power_enc = 78    # J/s_video
+power_dec = 5     # J/s_video
 
-# TODO #2: make the user terminal types configurable...
+[[encoders]]
+name = "H265 medium 38"
+bit_rate = 0.2          # Mb/s
+power_enc = 32          # J/s_video
+power_dec = 5           # J/s_video
+
+[[encoders]]
+name = "H265 medium 38"
+bit_rate = 3.1          # Mb/s
+power_enc = 60          # J/s_video
+power_dec = 5           # J/s_video
+
+[[encoders]]
+name = "H264 medium 33"
+bit_rate = 1.0          # Mb/s
+power_enc = 18          # J/s_video
+power_dec = 5           # J/s_video
+
+[[encoders]]
+name = "H264 medium 13"
+bit_rate = 15.0         # Mb/s
+power_enc = 48          # J/s_video
+power_dec = 5           # J/s_video
+
+# TODO #16: Do something with the customization of the user device!
 [ut]
 # Indices in the arrays represent the following User Terminals:
 # 1: Smartphone, 2: Tablet, 3: Laptop, 4: TV, 5: Desktop PC
-Rx_count = [ 0, 0, 0, 1, 0,] # Number of devices receiving the video stream
-Tx_count = [ 0, 0, 0, 0, 1,] # Number of devices sending the video stream
-Tx_Rx_count = [ 0, 0, 0, 0, 0,] # Number of devices sending and receiving the video stream
-power.idle = [ 0.805, 10.0, 20.0, 100.0, 100.0,] # Idle power of devices, in W
-power.Rx = [ 1.524, 0.0, 0.0, 0.0, 0.0,] # Added power for receiving, in W
-power.Tx = [ 1.809, 0.0, 0.0, 0.0, 0.0,] # Added power for sending, in W
+# Rx_count = [0, 0, 0, 1, 0] # Number of devices receiving the video stream
+Rx_count = [1, 0, 0, 0, 0] # Number of devices receiving the video stream
+# Tx_count = [0, 0, 0, 0, 1] # Number of devices sending the video stream
+Tx_count = [0, 0, 0, 0, 0] # Number of devices sending the video stream
+Tx_Rx_count = [
+    0,
+    0,
+    0,
+    0,
+    0,
+] # Number of devices sending and receiving the video stream
+power.idle = [0.805, 10.0, 20.0, 100.0, 100.0] # Idle power of devices, in W
+power.Rx = [1.524, 0.0, 0.0, 0.0, 0.0] # Added power for receiving, in W
+power.Tx = [1.809, 0.0, 0.0, 0.0, 0.0] # Added power for sending, in W
 
 [vp]
 server_count = 1
 trans_count = 1
 eta = 1.08
-energy.store = 0.59   # Storage energy in Wh per MB
-energy.Rx = 0.624e-3  # Rx energy in Wh per MB
-energy.Tx = 0.624e-3  # Tx energy in Wh per MB
+energy.store = 0.59  # Storage energy in Wh per MB
+energy.Rx = 0.624e-3 # Rx energy in Wh per MB
+energy.Tx = 0.624e-3 # Tx energy in Wh per MB
 
 [nw]
-ut.power.idle = [ 1.5,  0.2, ]  # Idle power of network in W
-ut.power.rate = [ 0.03, 0.03,]  # Linear power of network in W/Mbps
+ut.power.idle = [1.5, 0.2]   # Idle power of network in W
+ut.power.rate = [0.03, 0.03] # Linear power of network in W/Mbps
 is_fixed = true
 
 # Specify a scenario through different videos on the platform
 [[scenario.videos]] # Each [[scenario.videos]] is a video entry for this scenario
-name = "unpopular"  # The name of this video type on the platform
-clicks = 1          # The number of clicks for this video type on the platform
-amount = 49990      # The amount of videos of this type present on the platform
+name = "unpopular" # The name of this video type on the platform
+clicks = 1         # The number of clicks for this video type on the platform
+amount = 49990     # The amount of videos of this type present on the platform
 
 [[scenario.videos]]
 name = "popular"
-clicks = 10e6 # to match with value in paper,
+clicks = 10e6    # to match with value in paper,
 # clicks = 1e6  # to do actual correct analysis
 amount = 10
 
@@ -82,12 +128,51 @@ amount = 10
 [scenario]
 # What percentage of requests comes from which hour of the day
 # Index 0 -> 00:00 - 01:00, Index 1 -> 01:00 - 02:00, etc.
-request_perc = [3, 0, 0, 1, 1, 1,
-                1, 1, 1, 1, 1, 1,
-                1, 1, 1, 1, 1, 1,
-                1, 1, 1, 1, 1, 1,]
+request_perc = [
+    3,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+]
+# ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'DK1', 'DK2', 'SE1', 'SE2', 'SE3', 'SE4']
+countries = [
+    "NL",
+    "FR",
+    "DE",
+    "BE",
+    "IT",
+    "PL",
+    "RO",
+] # List of countries to compare emissions for
 
 [scenario.date]
 year = 2024
 month = 7
 day = 14
+
+[scenario.groups]
+# Hour of day for different temporal groups
+real_time = 12
+distribution = 3
+pre_processed = 0
+continuous = 0

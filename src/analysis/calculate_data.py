@@ -1,7 +1,11 @@
+from datetime import date
+
 import numpy as np
 import numpy.typing as npt
 
-from src.data.encoder_store import EncoderList
+from src.data.encoder_store import EncoderList, EncoderStore
+from src.intensity.config import IntensityConfig
+from src.intensity.fetch import fetch_intensity
 
 
 def calculate_datapoints(x_axis: npt.NDArray[np.float64], encoders: EncoderList) -> list[npt.NDArray[np.float64]]:
@@ -72,3 +76,56 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64], encoders: EncoderList)
     print()
 
     return E_showAll
+
+def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.float64], date: date, country: str, encoder: EncoderStore) -> npt.NDArray[np.float64]:
+    # What do I need to have?
+    # 1. X-axis: the different hours you want to plot this for
+    # 2. A start date, which is used as x = 0.
+    # 3. A country, for which we want to have this emission data
+    # 4. An EncoderStore object, that does the calculations of energy usage & emissions for a given device count
+
+
+    # end_date = start_date + timedelta(hours=len(x_axis))
+
+    # intensities = fetch_intensity(country, start_date, end_date)
+
+    # for i, intensity in enumerate(intensities):
+    #     print(f"intensity at {intensity.timestamp} = {intensity.intensity}")
+
+    hour_lists = [[i, i, i, 23] for i, _ in enumerate(x_axis)]
+
+    emissions = np.zeros_like(x_axis)
+
+    iter_nr = 0
+    iter_total = len(hour_lists)
+
+    for i, hours in enumerate(hour_lists):
+        config = IntensityConfig(date, country, hours)
+        emissions[i] = encoder.calculate_emissions(1000, config)
+
+        iter_nr += 1
+        iter_percentage = int(iter_nr/iter_total * 100)
+        print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+
+    print() # Flush buffer
+    return emissions
+
+def calculate_emission_data_geographical(countries: list[str], date: date, encoder: EncoderStore) -> npt.NDArray[np.float64]:
+    # What do I need to have?
+    # 1. A list of countries, which we want to compare the emissions for
+    # 2. A date, which is used as the date for which we want to calculate the emissions
+
+    iter_nr = 0
+    iter_total = len(countries)
+
+    emissions = np.zeros(len(countries))
+    for i, country in enumerate(countries):
+        config = IntensityConfig(date, country, [12, 12, 12, 23])
+        emissions[i] = encoder.calculate_emissions(1000, config)
+
+        iter_nr += 1
+        iter_percentage = int(iter_nr/iter_total * 100)
+        print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+
+    print() # Flush buffer
+    return emissions
