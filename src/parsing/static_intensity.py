@@ -1,0 +1,50 @@
+import pandas as pd
+import numpy as np
+
+from enum import IntEnum
+from pandas import DataFrame
+from datetime import datetime
+from pathlib import Path
+
+class IntensityType(IntEnum):
+    DIRECT = 0
+    LIFE_CYCLE = 1
+
+class StaticIntensityConfig:
+
+    def __init__(self, path: Path, direct_intensity: bool = True):
+        data = pd.read_csv(path, parse_dates=[0], usecols=[0,4,5,6,7], index_col=0)
+        self.time_config: DataFrame = data
+        self.intensity_type = IntensityType.DIRECT if direct_intensity else IntensityType.LIFE_CYCLE
+
+    def get_intensity(self, time: datetime) -> float:
+        assert time.year == 2024, "Date must be in 2024!"
+        if time.minute != 0:
+            print("Minutes will be truncated!")
+        if time.second != 0:
+            print("Seconds will be truncated")
+        if time.microsecond != 0:
+            print("Microseconds will be truncated")
+
+        truncated_time: np.datetime64 = np.datetime64(time, 'h')
+
+        # Error can be ignored, this just works as it should :shrug:
+        val: float = self.time_config.loc[truncated_time].iloc[self.intensity_type] # type: ignore
+
+        print(f"Dataframe value: {val}")
+        return val
+
+    def get_intensity_range(self, start_time: datetime, end_time: datetime):
+        assert start_time.year == 2024, "Time range must start in 2024!"
+        assert end_time.year == 2024, "Time range must end in 2024!"
+        start_trunc = np.datetime64(start_time)
+        end_trunc = np.datetime64(end_time)
+
+        # First get the range of dates
+        series_partial = self.time_config.loc[start_trunc:end_trunc]
+
+        # Then, get either the direct or life cycle intensity column using iloc
+        # Truncate the last value (using [:-1]), as the range end is included in the `.loc[]` call above.
+        series = series_partial.iloc[:-1, self.intensity_type].to_numpy()
+
+        return series

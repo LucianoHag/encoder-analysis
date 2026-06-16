@@ -2,7 +2,7 @@ from .fetch import IntensityResponse, fetch_intensity, fetch_intensity_for_date
 from datetime import date, datetime, timedelta
 from ..parsing.toml_config import TomlConfig
 from functools import lru_cache
-from .config import IntensityConfig, TemporalGroup
+from .config import IntensityMoment, TemporalGroup
 
 # TODO:
 # Allow for multiplication of energy usage with carbon intensity to get emissions values.
@@ -48,24 +48,33 @@ class EnergyIntensity:
         return other / intensity
 
 @lru_cache(maxsize=None)
-# def create_energy_intensity(temporal_group: TemporalGroup, config: IntensityConfig | None = None) -> EnergyIntensity:
-def create_energy_intensity(temporal_group: TemporalGroup, config: IntensityConfig | None = None) -> float:
+def create_energy_intensity(temporal_group: TemporalGroup, moment: IntensityMoment | None = None) -> float:
 
-    if config is None:
-        config = IntensityConfig.get_default_config()
-    start_date = date(config.date.year, config.date.month, config.date.day)
+    if moment is None:
+        moment = IntensityMoment.get_default_moment()
+    fetch_date = moment.date
 
-    intensity = fetch_intensity_for_date(config.country, start_date)
-    hour = config.hours[temporal_group.value]
+    # Correct for negative or >24 hour values in the temporal times, by adjusting the fetched date accordingly
+    hour = moment.hours[temporal_group.value] if temporal_group != TemporalGroup.CONTINOUS else 0
+    days_offset = 0
+    while hour > 23:
+        hour -= 24
+        days_offset += 1
+    while hour < 0:
+        hour += 24
+        days_offset -= 1
+    fetch_date += timedelta(days=days_offset)
 
-    # intensity_pt2 = fetch_intensity_for_date(config.country, start_date + timedelta(days=1))
-    # print(f"Fetched intensity data for {config.country} on {start_date}")
-    # print(f"Intensity data: {intensity.data}")
-    # intensity = intensity_pt1 + intensity_pt2
-    # intensity = intensity.get_slice(datetime.combine(start_date, config.hours[temporal_group]))
-    # intensity_data = fetch_intensity(config.country, start_date, end_date)
+    intensity_result = fetch_intensity_for_date(moment.country, fetch_date)
 
-    return intensity[hour].intensity # TODO: this is a hack to get the intensity for the specific hour, should be replaced with a proper implementation that averages over the time range of the operation
+    intensity: float
+    if temporal_group == TemporalGroup.CONTINOUS:
+        # For continuous operations, we want to average the intensity over the entire day
+        intensity = sum(intensity_result.data[i].intensity for i in range(24)) / 24
+    else:
+        intensity = intensity_result.data[hour].intensity # TODO: this is a hack to get the intensity for the specific hour, should be replaced with a proper implementation that averages over the time range of the operation
+
+    return intensity
 
 def get_length(temporal_group: TemporalGroup) -> int:
     config = TomlConfig.toml_config

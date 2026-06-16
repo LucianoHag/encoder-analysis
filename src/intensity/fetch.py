@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
-from src.parsing.toml_config import TomlConfig
+from src.intensity.config import IntensityConfig
 
 import requests
 
@@ -158,10 +158,12 @@ def _load_countries() -> dict[str, str]:
 def get_countries(filter: bool, refresh: bool = False) -> list[str]:
     if refresh:
         _load_countries.cache_clear()
-    config = TomlConfig.toml_config
-    countries = config.get("scenario", {}).get("countries", [])
     all_countries = list(_load_countries().keys())
-    return [country for country in countries if country in all_countries]
+
+    if not filter:
+        return all_countries
+    else:
+        return IntensityConfig().filter_countries(all_countries)
 
 
 def normalize_country_code(country: str) -> str:

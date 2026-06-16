@@ -154,6 +154,17 @@ request_perc = [
     1,
     1,
 ]
+
+[scenario.date]
+year = 2024
+month = 7
+day = 14
+
+[scenario.emission]
+# General parameters for emissions calculation
+date = { year = 2024, month = 7, day = 14 } # Date for which to consider emissions
+
+# Country bar-chart parameters
 # ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'DK1', 'DK2', 'SE1', 'SE2', 'SE3', 'SE4']
 countries = [
     "NL",
@@ -164,15 +175,25 @@ countries = [
     "PL",
     "RO",
 ] # List of countries to compare emissions for
+temporal_times = { "real_time" = 12, "distribution" = 3, "pre_processed" = 0 } # Hour of day for different temporal groups
 
-[scenario.date]
-year = 2024
-month = 7
-day = 14
+# Emissions per hour of day parameters
+country = "NL" # Country to consider for emissions per hour of day
 
-[scenario.groups]
-# Hour of day for different temporal groups
-real_time = 12
-distribution = 3
-pre_processed = 0
-continuous = 0
+temporal_offset = { "distribution" = -3, "pre_processed" = -12 } # Temporal offset for different temporal groups, in hours
+temporal_fixed = { "distribution" = 12, "pre_processed" = 12 }   # Temporal times for different temporal groups, in hours
+use_temporal_offset = true # Whether to use temporal offset or fixed temporal times for the different temporal groups
+
+# TODO: add the following details for emission calculation:
+## Part 1: Emissions over different (European) countries
+## [x] 1. Countries to compare
+## [x] 2. Date for which to consider
+## [x] 3. Times for the different temporal groups (real-time, distribution, pre-processed, continuous)
+## [ ] 4. (Optional) Encoder(s) to use
+
+## Part 2: Emissions per hour of day for a particular country
+## [x] 1. Country to consider
+## [x] 2. Date to consider
+## [ ] 3. (Optional) Encoder(s) to use
+## [ ] 4. (Optional) Temporal group distribution
+##   ->(e.g. is there a difference between the hours to which the real-time and pre-processed belong?)

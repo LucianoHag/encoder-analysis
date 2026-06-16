@@ -9,7 +9,7 @@ class Configuration:
 
     def __init__(self, config: dict[str, Any]):
         """
-        Turn the given config into a Configuration class
+        Turn the given, raw, config into a more structured Configuration class
         """
         assert len(config) > 0, "config must not be empty"
 

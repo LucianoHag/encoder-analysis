@@ -315,9 +315,9 @@ def plot_inverted(config: Configuration, path: Path):
 
 def plot_hourly_emissions(encoders: EncoderList, path: Path):
 
-    x_axis = np.arange(24, dtype=np.float64) + 1
+    x_axis = np.arange(24, dtype=np.int_)
 
-    intensity = calculate_emission_data_diurnal(x_axis, datetime(2026, 6, 8), "DE", encoders[0])
+    intensity = calculate_emission_data_diurnal(x_axis, encoders[0])
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -333,7 +333,7 @@ def plot_hourly_emissions(encoders: EncoderList, path: Path):
 
 def plot_geo_emissions(encoders: EncoderList, path: Path):
     x_axis = get_countries(True)
-    intensity = calculate_emission_data_geographical(x_axis, datetime(2026, 6, 8), encoders[0])
+    intensity = calculate_emission_data_geographical(x_axis, encoders[0])
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)

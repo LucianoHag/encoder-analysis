@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.intensity.config import IntensityConfig
+from src.intensity.config import IntensityMoment
 from .enums import NetworkType, EnergyOrigin
 import src.data.configuration as cfg
 from src.intensity.multiplicaton import create_energy_intensity
@@ -124,14 +124,14 @@ class EncoderStore:
         components = self.calculate_energy_components(device_count)
         return sum(components)
 
-    def calculate_emissions(self, device_count: int, config: IntensityConfig) -> float:
+    def calculate_emissions(self, device_count: int, moment: IntensityMoment) -> float:
         # Turn calculated energy usages into emissions values
         # Setup intensities for the functions to use
         intensities = {
-            TemporalGroup.REAL_TIME: create_energy_intensity(TemporalGroup.REAL_TIME, config),
-            TemporalGroup.PRE_PROCESSED: create_energy_intensity(TemporalGroup.PRE_PROCESSED, config),
-            TemporalGroup.DISTRIBUTION: create_energy_intensity(TemporalGroup.DISTRIBUTION  , config),
-            TemporalGroup.CONTINOUS: create_energy_intensity(TemporalGroup.CONTINOUS, config)
+            TemporalGroup.REAL_TIME: create_energy_intensity(TemporalGroup.REAL_TIME, moment),
+            TemporalGroup.PRE_PROCESSED: create_energy_intensity(TemporalGroup.PRE_PROCESSED, moment),
+            TemporalGroup.DISTRIBUTION: create_energy_intensity(TemporalGroup.DISTRIBUTION  , moment),
+            TemporalGroup.CONTINOUS: create_energy_intensity(TemporalGroup.CONTINOUS, moment)
         }
 
         # Actually calculate the emissions

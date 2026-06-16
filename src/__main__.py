@@ -7,22 +7,23 @@ import argparse
 from pathlib import Path
 
 from src.data.encoder_store import EncoderList
+from src.intensity.config import IntensityConfig
 from .analysis.plotting import plot_emissions, plot_geo_emissions, plot_results, plot_time, bar_chart_results, plot_inverted, plot_hourly_emissions
 from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
-from .parsing.intensity_config import IntensityConfig
+from .parsing.static_intensity import StaticIntensityConfig
 from .data.configuration import Configuration
 from datetime import datetime, timedelta
 
-NUM_DATAPOINTS = 32
+DEFAULT_NUM_DATAPOINTS = 32
 
 def create_parser():
     parser = argparse.ArgumentParser()
 
     parser.add_argument("-p", "--datapoints",
                         type=int,
-                        default=NUM_DATAPOINTS,
+                        default=DEFAULT_NUM_DATAPOINTS,
                         help="The amount of data points to generate for the graph")
 
     parser.add_argument("-s", "--store-dir",
@@ -58,6 +59,7 @@ def main() -> None:
         return
 
     raw_config = TomlConfig.load_config(args.config_file)
+    _ = IntensityConfig(raw_config) # Make sure to initialize the intensity config
 
 
     x_axis, encoder_list = plot_energy_usages(raw_config, args)
@@ -97,16 +99,15 @@ def do_emissions(raw_config: dict[str, Any], args: argparse.Namespace, x_axis: n
         no_emission_data()
         return
 
-    intensity = IntensityConfig(intensity_path)
+    intensity = StaticIntensityConfig(intensity_path)
 
-    config_date = raw_config["scenario"]["date"]
-    intensity_date = datetime(config_date["year"], config_date["month"], config_date["day"])
+    config_date = raw_config.get("scenario", {}).get("date", {})
+    intensity_date = datetime(config_date.get("year", 2024), config_date.get("month", 7), config_date.get("day", 14))
     intensity_end = intensity_date + timedelta(days=1)
 
     time_intensity = intensity.get_intensity_range(intensity_date, intensity_end)
-    # print(f"time intensity = {time_intensity}")
 
-    request_distr = np.array(raw_config["scenario"]["request_perc"])
+    request_distr = np.array(raw_config.get("scenario", {}).get("request_perc", [1] * 24))
     plot_time(time_intensity, request_distr, args.store_dir)
 
     plot_emissions(x_axis, time_intensity, request_distr, args.store_dir, encoder_list)
