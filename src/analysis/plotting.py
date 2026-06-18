@@ -8,6 +8,7 @@ from pathlib import Path
 from src.data.enums import EnergyOrigin
 from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
+from src.intensity.config import IntensityConfigList
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical
 from src.intensity.fetch import get_countries
@@ -314,36 +315,78 @@ def plot_inverted(config: Configuration, path: Path):
 
 
 def plot_hourly_emissions(encoders: EncoderList, path: Path):
-
     x_axis = np.arange(24, dtype=np.int_)
 
-    intensity = calculate_emission_data_diurnal(x_axis, encoders[0])
+    base_config_list = IntensityConfigList()
+    configs = base_config_list.get_date_options()
+    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.plot(x_axis, intensity, label="Emissions", linewidth=1.5)
+
+    for i, intensity in enumerate(intensities):
+        ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
+    # ax.plot(x_axis, intensity, label=f"Emissions for {config.view_count} in {config.country}, on {config.date}", linewidth=1.5)
     ax.set_xlabel("Hour of the day")
     ax.set_ylabel("Emissions (gCO2eq)")
+    ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    ax.set_title("Emissions over the course of a day")
+    # ax.set_title(f"Emissions in {config.country} over the course of {config.date}")
+    ax.set_title(f"Emissions")
     ax.grid(True, which='major', axis="x")
     ax.legend(loc="upper left")
 
     fig.savefig(f"{path}/hourly_emissions.png")
 
-def plot_geo_emissions(encoders: EncoderList, path: Path):
-    x_axis = get_countries(True)
-    intensity = calculate_emission_data_geographical(x_axis, encoders[0])
+def plot_hourly_emissions_countries(encoders: EncoderList, path: Path):
+    x_axis = np.arange(24, dtype=np.int_)
+
+    base_config_list = IntensityConfigList()
+    configs = base_config_list.get_country_options()
+    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
-    ax.bar(x_axis, intensity, label="Emissions")
+
+    for i, intensity in enumerate(intensities):
+        ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
+
+    ax.set_xlabel("Hour of the day")
+    ax.set_ylabel("Emissions (gCO2eq)")
+    ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
+
+    ax.set_title(f"Emissions")
+    ax.grid(True, which='major', axis="x")
+    ax.legend(loc="upper left")
+
+    fig.savefig(f"{path}/hourly_emissions_countries.png")
+
+def plot_geo_emissions(encoders: EncoderList, path: Path):
+    x_axis = get_countries(True)
+
+    config_list = IntensityConfigList()
+    configs = config_list.get_hour_options(False)
+    intensities = [calculate_emission_data_geographical(x_axis, config, encoders[0]) for config in configs]
+
+    # base_config = config_list.get_base_config()
+    # intensity = calculate_emission_data_geographical(x_axis, base_config, encoders[0])
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    ax.grouped_bar(intensities, tick_labels=x_axis, labels=[f"{config.name}" for config in configs])
     ax.set_xlabel("Country")
     ax.set_ylabel("Emissions (gCO2eq)")
 
-    ax.set_title("Emissions over different countries")
+    # ax.set_title(f"Emissions over different countries on {config.date}")
+    ax.set_title(f"Emissions")
     ax.grid(True, which='major', axis="x")
     ax.legend(loc="upper left")
 
     fig.savefig(f"{path}/country_emissions.png")
 
+def plot_reduction_potential(encoders: EncoderList, path: Path):
+    # This function plots the reduction potential within a given country as a bar-chart
+    # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
+    # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
+    pass

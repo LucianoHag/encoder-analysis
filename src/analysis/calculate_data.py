@@ -77,7 +77,7 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64], encoders: EncoderList)
 
     return E_showAll
 
-def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], encoder: EncoderStore) -> npt.NDArray[np.float64]:
+def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], config: IntensityConfig, encoder: EncoderStore) -> npt.NDArray[np.float64]:
     # What do I need to have?
     # 1. X-axis: the different hours you want to plot this for
     # 2. A start date, which is used as x = 0.
@@ -92,8 +92,6 @@ def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], encoder: Encod
     # for i, intensity in enumerate(intensities):
     #     print(f"intensity at {intensity.timestamp} = {intensity.intensity}")
 
-    config = IntensityConfig()
-
     hour_lists = [config.get_temporal_times(int(val)) for val in x_axis]
 
     emissions = np.zeros_like(x_axis, dtype=np.float64)
@@ -103,7 +101,7 @@ def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], encoder: Encod
 
     for i, hours in enumerate(hour_lists):
         moment = IntensityMoment(config.date, config.country, hours)
-        emissions[i] = encoder.calculate_emissions(1000, moment)
+        emissions[i] = encoder.calculate_emissions(config.view_count, moment)
 
         iter_nr += 1
         iter_percentage = int(iter_nr/iter_total * 100)
@@ -112,7 +110,7 @@ def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], encoder: Encod
     print() # Flush buffer
     return emissions
 
-def calculate_emission_data_geographical(countries: list[str], encoder: EncoderStore) -> npt.NDArray[np.float64]:
+def calculate_emission_data_geographical(countries: list[str], config: IntensityConfig, encoder: EncoderStore) -> npt.NDArray[np.float64]:
     # What do I need to have?
     # 1. A list of countries, which we want to compare the emissions for
     # 2. A date, which is used as the date for which we want to calculate the emissions
@@ -120,7 +118,6 @@ def calculate_emission_data_geographical(countries: list[str], encoder: EncoderS
     iter_nr = 0
     iter_total = len(countries)
 
-    config = IntensityConfig()
     temporal_times = config.get_bar_temporal_times()
 
     emissions = np.zeros(len(countries), dtype=np.float64)

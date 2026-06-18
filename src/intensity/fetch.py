@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
-from src.intensity.config import IntensityConfig
+from src.intensity.config import IntensityConfigList
 
 import requests
 
@@ -43,11 +43,39 @@ class IntensityResponse:
     data: list[IntensityDataPoint]
     metadata: dict[str, Any]
 
-    def __getitem__(self, key: int) -> IntensityDataPoint:
+    def __getitem__(self, hour: int) -> IntensityDataPoint:
         """
         Allow hourly indexing of the data!
         """
-        return self.data[key]
+        for data_point in self.data:
+            if data_point.timestamp.hour == hour:
+                return data_point
+        # If the hour isn't in the response, interpolate between the two closest data points
+        before = None
+        after = None
+        for data_point in self.data:
+            if data_point.timestamp.hour < hour:
+                before = data_point
+            elif data_point.timestamp.hour > hour and after is None:
+                after = data_point
+                break
+        if before is None or after is None:
+            raise IndexError(f"Hour {hour} is out of range for the intensity data")
+
+        # TODO: more advanced interpolation, such as linear interpolation, for example:
+        # hour = 6, start.hour = 5, end.hour = 12 -> you'd want the value to be closer to the start than end,
+        # since it's more likely to be closer to the actual value we're after.
+        data = before.intensity + after.intensity / 2
+        return_val = IntensityDataPoint(
+            timestamp=before.timestamp.replace(hour=hour),
+            intensity=data,
+            generation_mix={}, # Empty interpolation mix, since we don't have any data for it ¯\_(ツ)_/¯
+            is_estimated=True,
+        )
+        return return_val
+
+    def __len__(self) -> int:
+        return len(self.data)
 
     def __iter__(self):
         return iter(self.data)
@@ -163,7 +191,7 @@ def get_countries(filter: bool, refresh: bool = False) -> list[str]:
     if not filter:
         return all_countries
     else:
-        return IntensityConfig().filter_countries(all_countries)
+        return IntensityConfigList().get_base_config().filter_countries(all_countries)
 
 
 def normalize_country_code(country: str) -> str:

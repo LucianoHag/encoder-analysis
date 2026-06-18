@@ -55,6 +55,8 @@ def create_energy_intensity(temporal_group: TemporalGroup, moment: IntensityMome
     fetch_date = moment.date
 
     # Correct for negative or >24 hour values in the temporal times, by adjusting the fetched date accordingly
+    # TODO: add checking to ensure that pre-processed & distribution moments happen before real-time streaming!
+    # Any other situation is impossible, the video needs to be processed & distributed before it can be streamed.
     hour = moment.hours[temporal_group.value] if temporal_group != TemporalGroup.CONTINOUS else 0
     days_offset = 0
     while hour > 23:
@@ -70,9 +72,11 @@ def create_energy_intensity(temporal_group: TemporalGroup, moment: IntensityMome
     intensity: float
     if temporal_group == TemporalGroup.CONTINOUS:
         # For continuous operations, we want to average the intensity over the entire day
-        intensity = sum(intensity_result.data[i].intensity for i in range(24)) / 24
+        intensity = sum(data_point.intensity for data_point in intensity_result) / len(intensity_result)
     else:
-        intensity = intensity_result.data[hour].intensity # TODO: this is a hack to get the intensity for the specific hour, should be replaced with a proper implementation that averages over the time range of the operation
+        # TODO: this is a hack to get the intensity for the specific hour, should be replaced
+        # with a proper implementation that averages over the time range of the operation
+        intensity = intensity_result[hour].intensity
 
     return intensity
 
