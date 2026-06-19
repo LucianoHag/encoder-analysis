@@ -1,8 +1,9 @@
-from .fetch import IntensityResponse, fetch_intensity, fetch_intensity_for_date
+from .fetch import IntensityResponse, fetch_intensity_for_date
 from datetime import date, datetime, timedelta
 from ..parsing.toml_config import TomlConfig
 from functools import lru_cache
 from .config import IntensityMoment, TemporalGroup
+from math import ceil
 
 # TODO:
 # Allow for multiplication of energy usage with carbon intensity to get emissions values.
@@ -49,14 +50,21 @@ class EnergyIntensity:
 
 @lru_cache(maxsize=None)
 def create_energy_intensity(temporal_group: TemporalGroup, moment: IntensityMoment | None = None) -> float:
-
+    """
+    Gathers the intensity for this temporal group at the given IntensityMoment
+    """
     if moment is None:
         moment = IntensityMoment.get_default_moment()
     fetch_date = moment.date
 
+    if temporal_group == TemporalGroup.PRE_PROCESSED or temporal_group == TemporalGroup.DISTRIBUTION:
+        # Ensure preprocessed & distribution moments happen before real-time streaming
+        difference = moment.hours[temporal_group.value] - moment.hours[TemporalGroup.REAL_TIME.value]
+        if difference > 0: # Difference > 0 means pre-processed or distribution happens _before_ real-time streaming, which is impossible, so we fix it
+            days_difference = ceil(difference / 24)
+            fetch_date -= timedelta(days=days_difference)
+
     # Correct for negative or >24 hour values in the temporal times, by adjusting the fetched date accordingly
-    # TODO: add checking to ensure that pre-processed & distribution moments happen before real-time streaming!
-    # Any other situation is impossible, the video needs to be processed & distributed before it can be streamed.
     hour = moment.hours[temporal_group.value] if temporal_group != TemporalGroup.CONTINOUS else 0
     days_offset = 0
     while hour > 23:
