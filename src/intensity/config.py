@@ -220,7 +220,7 @@ class IntensityConfigList:
         hour_options = self._hour_options if include_default else self._hour_options[1:]
 
         # Override the TOML configured hours if needed
-        hour_options = override_hours if override_hours is not None else self._hour_options
+        hour_options = override_hours if override_hours is not None else hour_options
 
         # Make a copy of the base configuration for every hour option in the configuration
         result = [(deepcopy(self._base_config), opt) for opt in hour_options]

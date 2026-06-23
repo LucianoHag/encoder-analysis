@@ -216,10 +216,9 @@ hours = [0, 4, 8, 12, 16, 20] # List of hours to consider for real time comparis
 # Whether to offset the hours for the bar chart hours by their relative offset,
 # even with the new hours, or keep the fixed hours.
 # An example:
-## Offset hours = true, new hour = 4, original hours = { rt = 12, dist = 3, pre = 0 )
-## -> new_hours = { rt = 4, dist = -5, pre = -8 }
-## Offset hours = false, new hour = 4, original hours = { rt = 12, dist = 3, pre = 0 )
-## -> new_hours = { rt = 4, dist = 3, pre = 0 }
+## Imagine: new hour = 4, original hours = { rt = 12, dist = 3, pre = 0 )
+## Offset hours = true  -> new_hours = { rt = 4, dist = -5, pre = -8 }
+## Offset hours = false -> new_hours = { rt = 4, dist = 3,  pre = 0 }
 offset_hours = false
 # reduction_potential = true
 

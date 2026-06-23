@@ -361,26 +361,31 @@ def plot_hourly_emissions_countries(encoders: EncoderList, path: Path):
 
     fig.savefig(f"{path}/hourly_emissions_countries.png")
 
-def plot_geo_emissions(encoders: EncoderList, path: Path):
+def plot_geo_emissions(encoders: EncoderList, path: Path, relative_emissions: bool = False):
     x_axis = get_countries(True)
 
     config_list = IntensityConfigList()
     configs = config_list.get_hour_options(False)
     intensities = [calculate_emission_data_geographical(x_axis, config, encoders[0]) for config in configs]
 
-    # base_config = config_list.get_base_config()
-    # intensity = calculate_emission_data_geographical(x_axis, base_config, encoders[0])
+    if relative_emissions:
+        min_intensity = min([min(intensity) for intensity in intensities])
+        intensities = [intensity / min_intensity for intensity in intensities]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
 
     ax.grouped_bar(intensities, tick_labels=x_axis, labels=[f"{config.name}" for config in configs])
     ax.set_xlabel("Country")
-    ax.set_ylabel("Emissions (gCO2eq)")
+    if relative_emissions:
+        ax.set_ylabel("Emissions increase (relative to lowest)")
+    else:
+        ax.set_ylabel("Emissions (gCO2eq)")
 
-    # ax.set_title(f"Emissions over different countries on {config.date}")
-    ax.set_title(f"Emissions")
-    ax.grid(True, which='major', axis="x")
+    title = f"{"Relative e" if relative_emissions else "E"}missions over different countries on {config_list.get_base_config().date}"
+
+    ax.set_title(title)
+    ax.grid(True, which='major', axis="y")
     ax.legend(loc="upper left")
 
     fig.savefig(f"{path}/country_emissions.png")
@@ -389,4 +394,36 @@ def plot_reduction_potential(encoders: EncoderList, path: Path):
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
+    x_axis = np.arange(24, dtype=np.int_)
+
+    base_config_list = IntensityConfigList()
+    configs = base_config_list.get_country_options()
+    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
+
+    mins = [min(intensity) for intensity in intensities]
+    maxs = [max(intensity) for intensity in intensities]
+    # Calculate percentage change, but keep it positve: the change is a reduction which would be negative,
+    # but for plotting we keep it positive.
+    reduction_potential = [(max - min) / max * 100 for max, min in zip(maxs, mins)]
+    countries = [config.country for config in configs]
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    # for i, intensity in enumerate(intensities):
+    #     ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
+
+    ax.bar(countries, reduction_potential)
+
+    ax.set_xlabel("Country")
+    ax.set_ylabel("Reduction potential (%)")
+    ax.set_ylim(0, 100)
+    # ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
+
+    ax.set_title(f"Reduction Potential")
+    ax.grid(True, which='major', axis="y")
+    # ax.legend(loc="upper left")
+
+    fig.savefig(f"{path}/reduction_potential.png")
+
     pass

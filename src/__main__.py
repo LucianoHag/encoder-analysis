@@ -8,7 +8,7 @@ from pathlib import Path
 
 from src.data.encoder_store import EncoderList
 from src.intensity.config import IntensityConfigList
-from .analysis.plotting import plot_emissions, plot_geo_emissions, plot_hourly_emissions_countries, plot_hourly_emissions_countries, plot_results, plot_time, bar_chart_results, plot_inverted, plot_hourly_emissions
+from .analysis.plotting import plot_emissions, plot_geo_emissions, plot_hourly_emissions_countries, plot_hourly_emissions_countries, plot_reduction_potential, plot_results, plot_time, bar_chart_results, plot_inverted, plot_hourly_emissions
 from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
@@ -67,6 +67,7 @@ def main() -> None:
     plot_hourly_emissions(encoder_list, args.store_dir)
     plot_hourly_emissions_countries(encoder_list, args.store_dir)
     plot_geo_emissions(encoder_list, args.store_dir)
+    plot_reduction_potential(encoder_list, args.store_dir)
 
 def plot_energy_usages(raw_config: dict[str, Any], args: argparse.Namespace) -> tuple[npt.NDArray[np.float64], EncoderList]:
     config = Configuration(raw_config)
