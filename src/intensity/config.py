@@ -54,6 +54,9 @@ class IntensityConfig:
         self.country_filter = em_cfg.get("countries", [])
         self.country = em_cfg.get("country", self.__default_country)  # Set to default if not specified
 
+        # TODO: Handle None case for this dict & combine parsing with the parsing of the
+        # temporal offset & fixed dicts, as they're mostly the same thing...
+        # When doing so: make sure there's always data for each temporal group in the enum (except Continuous ofc)!!!
         temp_times_dict: dict[str, int] = em_cfg.get("temporal_times", {})
         self._bar_temporal_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}  # Default to default_hour for all variable temporal groups
         for k, v in temp_times_dict.items():
@@ -66,37 +69,60 @@ class IntensityConfig:
             else:
                 print(f"Warning: Unknown temporal group '{k}' in bar_temporal_times configuration. Skipping this entry.")
 
-        if em_cfg.get("use_temporal_offset") == None:
+        offset_dict: dict[str, int] | None = em_cfg.get("temporal_offset") ## type: ignore
+        fixed_dict: dict[str, int] | None  = em_cfg.get("temporal_fixed")  ## type: ignore
+        self.use_temporal_offset: bool | None = em_cfg.get("use_temporal_offset", None)
+
+        if self.use_temporal_offset == None:
             print("Warning: 'use_temporal_offset' is not configured. Inferring from defined dicts in configuration file...")
-            offset_dict: dict[str, int] | None = em_cfg.get("temporal_offset") ## type: ignore
-            fixed_dict: dict[str, int] | None  = em_cfg.get("temporal_fixed")  ## type: ignore
-            if offset_dict is not None and fixed_dict is not None:
-                print("Warning: Both 'temporal_offset' and 'temporal_fixed' are defined in the configuration. Cannot infer 'use_temporal_offset'. Defaulting to False.")
-                self.use_temporal_offset = False
-                self.temporal_fixed = {TemporalGroup.DISTRIBUTION: self.__default_hour, TemporalGroup.PRE_PROCESSED: self.__default_hour}
-            elif offset_dict is not None and fixed_dict is None:
-                self.use_temporal_offset = True
-                self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
-            elif offset_dict is None and fixed_dict is not None:
+            if fixed_dict is not None:
+                if offset_dict is not None:
+                    print("Warning: Both 'temporal_offset' and 'temporal_fixed' are defined in the configuration. Cannot infer 'use_temporal_offset'. Defaulting to False.")
+                    self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
                 self.use_temporal_offset = False
                 self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: fixed_dict.get("pre_processed", self.__default_hour), TemporalGroup.DISTRIBUTION: fixed_dict.get("distribution", self.__default_hour)}
+            elif offset_dict is not None:
+                self.use_temporal_offset = True
+                self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
             else:
                 print("Warning: Could not infer 'use_temporal_offset' from configuration. Defaulting to False.")
                 self.use_temporal_offset = False
                 self.temporal_fixed = {TemporalGroup.DISTRIBUTION: self.__default_hour, TemporalGroup.PRE_PROCESSED: self.__default_hour}
         else:
-            self.use_temporal_offset = em_cfg.get("use_temporal_offset", False)
-            if self.use_temporal_offset:
-                offset_dict: dict[str, int] = em_cfg.get("temporal_offset", {})
+
+            if self.use_temporal_offset and offset_dict is None:
+                print("Warning: 'use_temporal_offset' is set to True, but 'temporal_offset' is not defined in the configuration. Defaulting to 0 for all variable temporal groups.")
+                self.temporal_offset = {TemporalGroup.PRE_PROCESSED: 0, TemporalGroup.DISTRIBUTION: 0}
+            if not self.use_temporal_offset and fixed_dict is None:
+                print("Warning: 'use_temporal_offset' is set to False, but 'temporal_fixed' is not defined in the configuration. Defaulting to default hour for all variable temporal groups.")
+                self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: self.__default_hour, TemporalGroup.DISTRIBUTION: self.__default_hour}
+
+            if offset_dict is not None:
                 self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
-            else:
-                fixed_dict: dict[str, int] = em_cfg.get("temporal_fixed", {})
+            if fixed_dict is not None:
                 self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: fixed_dict.get("pre_processed", self.__default_hour), TemporalGroup.DISTRIBUTION: fixed_dict.get("distribution", self.__default_hour)}
 
         self.view_count = em_cfg.get("view_count", self.__default_view_count)
         self.name = em_cfg.get("name", "default")
 
     # def _set_temporal_hours(self, )
+
+    def __convert_raw_temporal_times(self, raw_times: dict[str, int]) -> dict[TemporalGroup, int]:
+        """
+        Convert a raw dictionary of temporal times from the configuration file into a dictionary
+        with TemporalGroup keys and integer hour values.
+        """
+        converted_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}
+        for k, v in raw_times.items():
+            if k == "real_time":
+                converted_times[TemporalGroup.REAL_TIME] = v
+            elif k == "pre_processed":
+                converted_times[TemporalGroup.PRE_PROCESSED] = v
+            elif k == "distribution":
+                converted_times[TemporalGroup.DISTRIBUTION] = v
+            else:
+                print(f"Warning: Unknown temporal group '{k}' in bar_temporal_times configuration. Skipping this entry.")
+        return converted_times
 
     def filter_countries(self, countries: list[str]) -> list[str]:
         if not self.country_filter:
@@ -242,4 +268,37 @@ class IntensityConfigList:
 
         # Finally, return only the list of configurations
         return [config for config, _ in result]
+
+    def get_offset_options(self) -> list[IntensityConfig]:
+        """
+        Get three options: One config with an offset of 0 (aka, on-demand encoding),
+        one config with some offset hours, one with fixed hours,
+        Can be used to show the effectiveness of "smart scheduling".
+        The no-offset config is the very first config returned
+        """
+
+        result = [deepcopy(self._base_config) for _ in range(3)]
+        # We have three scenario's:
+        # 1. No scheduling: no offset, no fixed hours (aka, on-demand encoding)
+        # 2. Offset scheduling: some offset, no fixed hours (aka, smart scheduling)
+        # 3. Fixed scheduling: no offset, but fixed hours (aka, dumb scheduling)
+        # We need to represent this in the three configs in the result list, somehow...
+
+        result[0].name = "no_scheduling"
+        result[0].use_temporal_offset = True
+        result[0].temporal_offset = {TemporalGroup.PRE_PROCESSED: 0, TemporalGroup.DISTRIBUTION: 0}
+
+        result[1].name = "offset_scheduling"
+        result[1].use_temporal_offset = True
+        if result[1].temporal_offset is None:
+            print("Warning: 'temporal_offset' is not defined in the configuration for the offset scheduling scenario. Defaulting to -3 for both temporal groups.")
+            result[1].temporal_offset = {TemporalGroup.PRE_PROCESSED: -3, TemporalGroup.DISTRIBUTION: -3}
+
+        result[2].name = "fixed_scheduling"
+        result[2].use_temporal_offset = False
+        if result[2].temporal_fixed is None:
+            print("Warning: 'temporal_fixed' is not defined in the configuration for the fixed scheduling scenario. Defaulting to 12 for both temporal groups.")
+            result[2].temporal_fixed = {TemporalGroup.PRE_PROCESSED: 12, TemporalGroup.DISTRIBUTION: 12}
+
+        return result
 

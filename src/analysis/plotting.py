@@ -14,10 +14,18 @@ from src.analysis.calculate_data import calculate_datapoints, calculate_data_lis
 from src.intensity.fetch import get_countries
 
 
+# Wow such a good name, nicely done man!
+def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
+    plot_hourly_emissions(encoder_list, store_dir)
+    plot_hourly_emissions_countries(encoder_list, store_dir)
+    plot_geo_emissions(encoder_list, store_dir)
+    plot_reduction_potential(encoder_list, store_dir)
+    plot_smart_scheduling(encoder_list, store_dir)
+
 def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
                  encoders: EncoderList,
-                 vlines: npt.NDArray[np.uint] = np.array([])):
+                 vlines: npt.NDArray[np.uint] = np.array([])) -> None:
     # Calculate the datapoints required for this graph
     E_showAll = calculate_datapoints(x_axis, encoders)
 
@@ -147,7 +155,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, encoders: Enc
     fig.tight_layout()
     fig.savefig(f"{path}/energy_bar_graph.png")
 
-def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path):
+def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path) -> None:
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     axl = fig.subplots(1)
@@ -184,7 +192,7 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     # Save the figure to the file system
     fig.savefig(f"{path}/time_plot.png")
 
-def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path, encoders: EncoderList):
+def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArray[np.float64], path: Path, encoders: EncoderList) -> None:
     # Plot results
     fig = plt.figure(figsize=(8, 6))
     ax = fig.subplots(1)
@@ -236,7 +244,7 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
     # Save the figure to the file system
     fig.savefig(f"{path}/emissions_plot.png")
 
-def plot_inverted(config: Configuration, path: Path):
+def plot_inverted(config: Configuration, path: Path) -> None:
     """
     This function plots an inverted graph compared to the "normal"
     graph that plots total energy usage against the number of views,
@@ -314,7 +322,7 @@ def plot_inverted(config: Configuration, path: Path):
     fig.savefig(f"{path}/inverted_graph.png")
 
 
-def plot_hourly_emissions(encoders: EncoderList, path: Path):
+def plot_hourly_emissions(encoders: EncoderList, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
@@ -338,7 +346,7 @@ def plot_hourly_emissions(encoders: EncoderList, path: Path):
 
     fig.savefig(f"{path}/hourly_emissions.png")
 
-def plot_hourly_emissions_countries(encoders: EncoderList, path: Path):
+def plot_hourly_emissions_countries(encoders: EncoderList, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
@@ -390,7 +398,7 @@ def plot_geo_emissions(encoders: EncoderList, path: Path, relative_emissions: bo
 
     fig.savefig(f"{path}/country_emissions.png")
 
-def plot_reduction_potential(encoders: EncoderList, path: Path):
+def plot_reduction_potential(encoders: EncoderList, path: Path) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
@@ -426,4 +434,34 @@ def plot_reduction_potential(encoders: EncoderList, path: Path):
 
     fig.savefig(f"{path}/reduction_potential.png")
 
-    pass
+def plot_smart_scheduling(encoders: EncoderList, path: Path) -> None:
+
+    # This function plots the difference in emissions between using a 'smart' scheduling
+    # algorithm versus a 'dumb' scheduling algorithm.
+
+    config_list = IntensityConfigList()
+    configs = config_list.get_offset_options()
+
+    x_axis = np.arange(24, dtype=np.int_)
+
+    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
+
+    base_intensity = intensities[0]
+    intensities = [intensity - base_intensity for intensity in intensities[1:]]
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    for i, intensity in enumerate(intensities):
+        ax.plot(x_axis, intensity, label=f"{configs[i+1].name}", linewidth=1.5)
+
+    ax.set_xlabel("Hour of the day")
+    ax.set_ylabel("Emissions (gCO2eq)")
+    ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
+    ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label="Baseline (no offset)")
+
+    ax.set_title(f"Emissions with smart scheduling")
+    ax.grid(True, which='major', axis="both")
+    ax.legend(loc="upper left")
+
+    fig.savefig(f"{path}/smart_scheduling.png")
