@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 
 import numpy as np
 import numpy.typing as npt
@@ -20,6 +20,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     plot_hourly_emissions_countries(encoder_list, store_dir)
     plot_geo_emissions(encoder_list, store_dir)
     plot_reduction_potential(encoder_list, store_dir)
+    plot_reduction_potential_box(encoder_list, store_dir)
     plot_smart_scheduling(encoder_list, store_dir)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
@@ -398,7 +399,7 @@ def plot_geo_emissions(encoders: EncoderList, path: Path, relative_emissions: bo
 
     fig.savefig(f"{path}/country_emissions.png")
 
-def plot_reduction_potential(encoders: EncoderList, path: Path) -> None:
+def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool = True) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
@@ -412,27 +413,94 @@ def plot_reduction_potential(encoders: EncoderList, path: Path) -> None:
     maxs = [max(intensity) for intensity in intensities]
     # Calculate percentage change, but keep it positve: the change is a reduction which would be negative,
     # but for plotting we keep it positive.
-    reduction_potential = [(max - min) / max * 100 for max, min in zip(maxs, mins)]
+    if relative:
+        reduction_potential = [(max - min) / max * 100 for max, min in zip(maxs, mins)]
+    else:
+        reduction_potential = [(max - min) for max, min in zip(maxs, mins)]
     countries = [config.country for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
 
-    # for i, intensity in enumerate(intensities):
-    #     ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
-
     ax.bar(countries, reduction_potential)
 
     ax.set_xlabel("Country")
-    ax.set_ylabel("Reduction potential (%)")
+    ax.set_ylabel(f"Reduction potential {'(%)' if relative else '(gCO2eq)'}")
     ax.set_ylim(0, 100)
-    # ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
+    if not relative:
+        ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    ax.set_title(f"Reduction Potential")
+    date_str = str(base_config_list.get_base_config().date)
+    ax.set_title(f"Reduction Potential on {date_str}")
     ax.grid(True, which='major', axis="y")
-    # ax.legend(loc="upper left")
 
     fig.savefig(f"{path}/reduction_potential.png")
+
+def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bool = True, wide_range: bool = True) -> None:
+    # This function plots the reduction potential within a given country as a bar-chart
+    # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
+    # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
+    x_axis = np.arange(24, dtype=np.int_)
+
+    base_config_list = IntensityConfigList()
+    configs = base_config_list.get_country_options()
+    mother_list = []
+
+    iteration_total = 31
+    iter_nr = 0
+    iter_percentage = 0
+    base_date = base_config_list.get_base_config().date
+
+    for day in range(1, 32):
+        # Test if we can set the date to this day, if not, we skip it. This is because some months don't have 31 days.
+        try:
+            base_date = base_date.replace(day=day)
+        except ValueError:
+            # This day doesn't exist for this month, so we skip it (and all days still remaining ofc)
+            print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+            break
+
+        if base_date >= date.today():
+            # This day is in the future, so we skip it (and all days still remaining ofc)
+            print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+            break
+
+        for config in configs:
+            config.date = config.date.replace(day=day)
+
+        intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
+
+        mins = [min(intensity) for intensity in intensities]
+        maxs = [max(intensity) for intensity in intensities]
+        # Calculate percentage change, but keep it positve: the change is a reduction which would be negative,
+        # but for plotting we keep it positive.
+        reduction_potential = [(max - min) / max * 100 for max, min in zip(maxs, mins)]
+
+        mother_list.append(reduction_potential)
+
+        iter_nr += 1
+        iter_percentage = int(iter_nr/iteration_total * 100)
+        print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+    print() # Move to the next line, to continue after the iteration counter
+
+    transpose = np.array(mother_list)
+
+    countries = [config.country for config in configs]
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    ax.boxplot(transpose, tick_labels=countries)
+
+    date_str = base_config_list.get_base_config().date.strftime("%B %Y")
+    ax.set_xlabel("Country")
+    ax.set_ylabel("Reduction potential (%)")
+    ax.set_ylim(0, 100)
+
+    ax.set_title(f"Reduction Potential in {date_str}")
+    ax.grid(True, which='major', axis="y")
+
+    fig.savefig(f"{path}/reduction_potential_box.png")
 
 def plot_smart_scheduling(encoders: EncoderList, path: Path) -> None:
 

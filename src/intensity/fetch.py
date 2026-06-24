@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 from src.intensity.config import IntensityConfigList
@@ -11,12 +11,9 @@ import requests
 BASE_API_URL = "https://grid.deknijf.com/v1/"
 
 class IntensityMoment:
-
     def __init__(self, timestamp: datetime, country: str):
         self.timestamp = timestamp
         self.country = country
-
-
 
 @dataclass(frozen=True, slots=True)
 class IntensityDataPoint:
@@ -59,16 +56,29 @@ class IntensityResponse:
             elif data_point.timestamp.hour > hour and after is None:
                 after = data_point
                 break
-        if before is None or after is None:
-            raise IndexError(f"Hour {hour} is out of range for the intensity data")
 
-        # TODO: more advanced interpolation, such as linear interpolation, for example:
-        # hour = 6, start.hour = 5, end.hour = 12 -> you'd want the value to be closer to the start than end,
-        # since it's more likely to be closer to the actual value we're after.
-        data = before.intensity + after.intensity / 2
+        timestamp: datetime
+        intensity: float
+        if before is not None and after is not None:
+            # TODO: more advanced interpolation, such as linear interpolation, for example:
+            # hour = 6, start.hour = 5, end.hour = 12 -> you'd want the value to be closer to the start than end,
+            # since it's more likely to be closer to the actual value we're after.
+            intensity = before.intensity + after.intensity / 2
+            timestamp = before.timestamp.replace(hour=hour)
+        elif before is None and after is not None:
+            # If there's no data point before the requested hour, use the first data point
+            timestamp = after.timestamp.replace(hour=hour)
+            intensity = after.intensity
+        elif before is not None and after is None:
+            # If there's no data point after the requested hour, use the last data point
+            timestamp = before.timestamp.replace(hour=hour)
+            intensity = before.intensity
+        else:
+            raise IndexError(f"No data points available for hour {hour}")
+
         return_val = IntensityDataPoint(
-            timestamp=before.timestamp.replace(hour=hour),
-            intensity=data,
+            timestamp=timestamp,
+            intensity=intensity,
             generation_mix={}, # Empty interpolation mix, since we don't have any data for it ¯\_(ツ)_/¯
             is_estimated=True,
         )
@@ -102,6 +112,9 @@ class IntensityResponse:
             data=combined_data,
             metadata={**self.metadata, **other.metadata},
         )
+
+    def __iadd__(self, other: IntensityResponse) -> IntensityResponse:
+        return self.__add__(other)
 
     def get_slice(self, start: datetime, end: datetime | None = None) -> IntensityResponse:
         if end is None:
@@ -176,7 +189,6 @@ def _parse_intensity_response(raw_response: dict[str, Any]) -> IntensityResponse
 
 
 @lru_cache(maxsize=1)
-# def _load_countries() -> tuple[CountryInfo, ...]:
 def _load_countries() -> dict[str, str]:
     raw_response = _request_json("countries")
     countries = {country["code"]: country["name"] for country in raw_response.get("countries", [])}
@@ -232,25 +244,3 @@ def _fetch_intensity_range(
         },
     )
     return _parse_intensity_response(raw_response)
-
-@lru_cache(maxsize=None)
-def fetch_intensity_for_date(country: str, day: date) -> IntensityResponse:
-    start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
-    end = start + timedelta(days=1)
-    return _fetch_intensity_range(country, start, end)
-
-
-def fetch_intensity(
-    country: str,
-    start: datetime | None = None,
-    end: datetime | None = None,
-) -> IntensityResponse:
-    if start is None and end is None:
-        return fetch_latest_intensity(country)
-
-    if start is None or end is None:
-        raise ValueError(
-            "start and end must either both be provided or both be omitted"
-        )
-
-    return _fetch_intensity_range(country, start, end)

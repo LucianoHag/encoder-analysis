@@ -1,5 +1,6 @@
-from .fetch import IntensityResponse, fetch_intensity_for_date
-from datetime import date, datetime, timedelta
+from .fetch import IntensityResponse
+from .cache import get_daily_intensity
+from datetime import timedelta
 from ..parsing.toml_config import TomlConfig
 from functools import lru_cache
 from .config import IntensityMoment, TemporalGroup
@@ -75,7 +76,7 @@ def create_energy_intensity(temporal_group: TemporalGroup, moment: IntensityMome
         days_offset -= 1
     fetch_date += timedelta(days=days_offset)
 
-    intensity_result = fetch_intensity_for_date(moment.country, fetch_date)
+    intensity_result = get_daily_intensity(moment.country, fetch_date)
 
     intensity: float
     if temporal_group == TemporalGroup.CONTINOUS:

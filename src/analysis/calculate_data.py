@@ -5,7 +5,6 @@ import numpy.typing as npt
 
 from src.data.encoder_store import EncoderList, EncoderStore
 from src.intensity.config import IntensityConfig, IntensityMoment
-from src.intensity.fetch import fetch_intensity
 
 
 def calculate_datapoints(x_axis: npt.NDArray[np.float64], encoders: EncoderList) -> list[npt.NDArray[np.float64]]:
@@ -77,20 +76,12 @@ def calculate_data_lists(x_axis: npt.NDArray[np.float64], encoders: EncoderList)
 
     return E_showAll
 
-def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], config: IntensityConfig, encoder: EncoderStore) -> npt.NDArray[np.float64]:
+def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], config: IntensityConfig, encoder: EncoderStore, print_progress: bool = True) -> npt.NDArray[np.float64]:
     # What do I need to have?
     # 1. X-axis: the different hours you want to plot this for
     # 2. A start date, which is used as x = 0.
     # 3. A country, for which we want to have this emission data
     # 4. An EncoderStore object, that does the calculations of energy usage & emissions for a given device count
-
-
-    # end_date = start_date + timedelta(hours=len(x_axis))
-
-    # intensities = fetch_intensity(country, start_date, end_date)
-
-    # for i, intensity in enumerate(intensities):
-    #     print(f"intensity at {intensity.timestamp} = {intensity.intensity}")
 
     hour_lists = [config.get_temporal_times(int(val)) for val in x_axis]
 
@@ -103,11 +94,13 @@ def calculate_emission_data_diurnal(x_axis: npt.NDArray[np.int_], config: Intens
         moment = IntensityMoment(config.date, config.country, hours)
         emissions[i] = encoder.calculate_emissions(config.view_count, moment)
 
-        iter_nr += 1
-        iter_percentage = int(iter_nr/iter_total * 100)
-        print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
+        if print_progress:
+            iter_nr += 1
+            iter_percentage = int(iter_nr/iter_total * 100)
+            print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iter_total}", flush=True, end="\r")
 
-    print() # Flush buffer
+    if print_progress:
+        print() # Flush buffer
     return emissions
 
 def calculate_emission_data_geographical(countries: list[str], config: IntensityConfig, encoder: EncoderStore) -> npt.NDArray[np.float64]:
