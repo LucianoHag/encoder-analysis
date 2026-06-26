@@ -182,9 +182,8 @@ temporal_times = { "real_time" = 12, "distribution" = 3, "pre_processed" = 0 } #
 # Emissions per hour of day parameters
 country = "NL" # Country to consider for emissions per hour of day
 
-temporal_offset = { "distribution" = -3, "pre_processed" = -12 } # Temporal offset for different temporal groups, in hours
 temporal_fixed = { "distribution" = 12, "pre_processed" = 12 }   # Temporal times for different temporal groups, in hours
-use_temporal_offset = true # Whether to use temporal offset or fixed temporal times for the different temporal groups
+scheduling_mode = "fixed" # Scheduling strategy used for diurnal emissions: "fixed" or "on_demand"
 
 [scenario.emission.variants]
 ####################################################
@@ -193,7 +192,6 @@ use_temporal_offset = true # Whether to use temporal offset or fixed temporal ti
 dates = [
     { year = 2026, month = 4, day = 14 },
     { year = 2026, month = 5, day = 14 },
-    # { year = 2026, month = 6, day = 14 },
 ] # List of dates to consider for emissions comparison
 
 line_countries = [
@@ -205,20 +203,10 @@ line_countries = [
     "RO",
 ] # List of countries to compare for emissions per hour of day
 
-# use_temporal_shifting = false
-# use_no_temporal_offset = true
-
 ####################################################
 # Possible changes for bar chart
 ####################################################
 
 hours = [0, 4, 8, 12, 16, 20] # List of hours to consider for real time comparison
-# Whether to offset the hours for the bar chart hours by their relative offset,
-# even with the new hours, or keep the fixed hours.
-# An example:
-## Imagine: new hour = 4, original hours = { rt = 12, dist = 3, pre = 0 )
-## Offset hours = true  -> new_hours = { rt = 4, dist = -5, pre = -8 }
-## Offset hours = false -> new_hours = { rt = 4, dist = 3,  pre = 0 }
-offset_hours = false
-# reduction_potential = true
+scheduling_modes = ["on_demand", "fixed"] # Modes to compare in scheduling strategy plots
 

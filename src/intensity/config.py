@@ -1,6 +1,6 @@
 from datetime import date
-from enum import IntEnum
-from typing import Any, Self
+from enum import StrEnum, IntEnum
+from typing import Any, Callable, Self
 from copy import deepcopy
 
 class TemporalGroup(IntEnum):
@@ -9,6 +9,11 @@ class TemporalGroup(IntEnum):
     DISTRIBUTION = 2
     # Special case: Not bound to a specific hour
     CONTINOUS = 3
+
+
+class SchedulingMode(StrEnum):
+    ON_DEMAND = "on_demand"
+    FIXED = "fixed"
 
 class IntensityMoment:
     def __init__(self, date: date, country: str, hours: list[int])-> None:
@@ -54,9 +59,7 @@ class IntensityConfig:
         self.country_filter = em_cfg.get("countries", [])
         self.country = em_cfg.get("country", self.__default_country)  # Set to default if not specified
 
-        # TODO: Handle None case for this dict & combine parsing with the parsing of the
-        # temporal offset & fixed dicts, as they're mostly the same thing...
-        # When doing so: make sure there's always data for each temporal group in the enum (except Continuous ofc)!!!
+        # TODO: Handle None case for this dict and combine parsing with other temporal dictionaries.
         temp_times_dict: dict[str, int] = em_cfg.get("temporal_times", {})
         self._bar_temporal_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}  # Default to default_hour for all variable temporal groups
         for k, v in temp_times_dict.items():
@@ -69,43 +72,34 @@ class IntensityConfig:
             else:
                 print(f"Warning: Unknown temporal group '{k}' in bar_temporal_times configuration. Skipping this entry.")
 
-        offset_dict: dict[str, int] | None = em_cfg.get("temporal_offset") ## type: ignore
-        fixed_dict: dict[str, int] | None  = em_cfg.get("temporal_fixed")  ## type: ignore
-        self.use_temporal_offset: bool | None = em_cfg.get("use_temporal_offset", None)
+        # Keep compatibility with legacy config keys, but ignore them.
+        if "temporal_offset" in em_cfg or "use_temporal_offset" in em_cfg:
+            print("Warning: 'temporal_offset' and 'use_temporal_offset' are deprecated and ignored.")
 
-        if self.use_temporal_offset == None:
-            print("Warning: 'use_temporal_offset' is not configured. Inferring from defined dicts in configuration file...")
-            if fixed_dict is not None:
-                if offset_dict is not None:
-                    print("Warning: Both 'temporal_offset' and 'temporal_fixed' are defined in the configuration. Cannot infer 'use_temporal_offset'. Defaulting to False.")
-                    self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
-                self.use_temporal_offset = False
-                self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: fixed_dict.get("pre_processed", self.__default_hour), TemporalGroup.DISTRIBUTION: fixed_dict.get("distribution", self.__default_hour)}
-            elif offset_dict is not None:
-                self.use_temporal_offset = True
-                self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
-            else:
-                print("Warning: Could not infer 'use_temporal_offset' from configuration. Defaulting to False.")
-                self.use_temporal_offset = False
-                self.temporal_fixed = {TemporalGroup.DISTRIBUTION: self.__default_hour, TemporalGroup.PRE_PROCESSED: self.__default_hour}
+        raw_mode = em_cfg.get("scheduling_mode", SchedulingMode.FIXED.value)
+        try:
+            self.scheduling_mode = SchedulingMode(raw_mode)
+        except ValueError:
+            print(f"Warning: Unknown scheduling mode '{raw_mode}'. Defaulting to '{SchedulingMode.FIXED.value}'.")
+            self.scheduling_mode = SchedulingMode.FIXED
+
+        fixed_dict: dict[str, int] | None = em_cfg.get("temporal_fixed")  # type: ignore
+        if fixed_dict is None:
+            print("Warning: 'temporal_fixed' is not defined in the configuration. Defaulting to default hour for all variable temporal groups.")
+            self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: self.__default_hour, TemporalGroup.DISTRIBUTION: self.__default_hour}
         else:
+            self.temporal_fixed = {
+                TemporalGroup.PRE_PROCESSED: fixed_dict.get("pre_processed", self.__default_hour),
+                TemporalGroup.DISTRIBUTION: fixed_dict.get("distribution", self.__default_hour),
+            }
 
-            if self.use_temporal_offset and offset_dict is None:
-                print("Warning: 'use_temporal_offset' is set to True, but 'temporal_offset' is not defined in the configuration. Defaulting to 0 for all variable temporal groups.")
-                self.temporal_offset = {TemporalGroup.PRE_PROCESSED: 0, TemporalGroup.DISTRIBUTION: 0}
-            if not self.use_temporal_offset and fixed_dict is None:
-                print("Warning: 'use_temporal_offset' is set to False, but 'temporal_fixed' is not defined in the configuration. Defaulting to default hour for all variable temporal groups.")
-                self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: self.__default_hour, TemporalGroup.DISTRIBUTION: self.__default_hour}
-
-            if offset_dict is not None:
-                self.temporal_offset = {TemporalGroup.PRE_PROCESSED: offset_dict.get("pre_processed", 0), TemporalGroup.DISTRIBUTION: offset_dict.get("distribution", 0)}
-            if fixed_dict is not None:
-                self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: fixed_dict.get("pre_processed", self.__default_hour), TemporalGroup.DISTRIBUTION: fixed_dict.get("distribution", self.__default_hour)}
+        self._scheduling_resolvers: dict[SchedulingMode, Callable[[int], list[int]]] = {
+            SchedulingMode.ON_DEMAND: self._resolve_on_demand_times,
+            SchedulingMode.FIXED: self._resolve_fixed_times,
+        }
 
         self.view_count = em_cfg.get("view_count", self.__default_view_count)
         self.name = em_cfg.get("name", "default")
-
-    # def _set_temporal_hours(self, )
 
     def __convert_raw_temporal_times(self, raw_times: dict[str, int]) -> dict[TemporalGroup, int]:
         """
@@ -132,14 +126,17 @@ class IntensityConfig:
             return [country for country in self.country_filter if country in countries]
 
     def get_temporal_times(self, hour: int) -> list[int]:
-        # TODO: (optional) ensure that the returned hours for the pre-processed & distribution groups are lower than the real-time hour,
-        # since you'll always need to distribute & process _before_ a user can watch the video of course.
-        # This can be done by subtracting 24 from the pre-processed & distribution hours until they are lower than the real-time hour,
-        # since fetching intensity can already work with negative hours (it'll fetch days before if the hours are negative)
-        if self.use_temporal_offset:
-            return [hour, hour + self.temporal_offset[TemporalGroup.PRE_PROCESSED], hour + self.temporal_offset[TemporalGroup.DISTRIBUTION]]
-        else:
-            return [hour, self.temporal_fixed[TemporalGroup.PRE_PROCESSED], self.temporal_fixed[TemporalGroup.DISTRIBUTION]]
+        resolver = self._scheduling_resolvers.get(self.scheduling_mode)
+        if resolver is None:
+            # Defensive fallback for copied/edited configurations.
+            resolver = self._resolve_on_demand_times
+        return resolver(hour)
+
+    def _resolve_on_demand_times(self, hour: int) -> list[int]:
+        return [hour, hour, hour]
+
+    def _resolve_fixed_times(self, hour: int) -> list[int]:
+        return [hour, self.temporal_fixed[TemporalGroup.PRE_PROCESSED], self.temporal_fixed[TemporalGroup.DISTRIBUTION]]
 
     def get_bar_temporal_times(self) -> list[int]:
         return [self._bar_temporal_times[tg] for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS]
@@ -181,7 +178,7 @@ class IntensityConfigList:
 
         self._base_config: IntensityConfig = IntensityConfig(em_cfg)
 
-        variants = em_cfg.get("variants", {})
+        variants: dict[str, Any] = em_cfg.get("variants", {})
 
         raw_date_options: list[dict[str, int]] = variants.get("dates", [])
         self._date_options: list[date] = [self._base_config.date]  # Always include the base date as the first option
@@ -194,7 +191,7 @@ class IntensityConfigList:
         self._country_options: list[str] = [self._base_config.country] + variants.get("line_countries", [])
 
         self._hour_options: list[int] = [self._base_config.get_bar_temporal_times()[TemporalGroup.REAL_TIME]] + variants.get("hours", [])
-        self._offset_hours = variants.get("offset_hours", True)
+        self._scheduling_mode_options: list[str] = variants.get("scheduling_modes", [SchedulingMode.ON_DEMAND.value, SchedulingMode.FIXED.value])
 
     def get_default_moment(self) -> IntensityMoment:
         return self._base_config.get_default_moment()
@@ -251,54 +248,43 @@ class IntensityConfigList:
         # Make a copy of the base configuration for every hour option in the configuration
         result = [(deepcopy(self._base_config), opt) for opt in hour_options]
 
-        # Then, change the hours for every configuration in the list to the accompanying hour option
+        # Then, change the real-time hour for every configuration.
+        if self._base_config.scheduling_mode != SchedulingMode.FIXED:
+            print("Warning: The scheduling mode is not set to 'fixed'. The `get_hour_options` method is yet unable to deal with this!")
+
         for config, new_hour in result:
-            if self._offset_hours:
-                current_hours = config.get_bar_temporal_times()
-                # By subtracting `update_value` from all hours, we ensure the original time is removed,
-                # and the new hour is set as the new value, while keeping al relative differences for the
-                # non-real time temporal groups!
-                update_value = current_hours[TemporalGroup.REAL_TIME] - new_hour
-                config._bar_temporal_times = {TemporalGroup(tg): (hour - update_value) for tg, hour in enumerate(current_hours)}
-                config.name = f"hour_{new_hour}_offset"
-            else:
-                # Keep the other temporal gropus equal, as we're using fixed hours!
-                config._bar_temporal_times[TemporalGroup.REAL_TIME] = new_hour
-                config.name = f"hour_{new_hour}_fixed"
+            config._bar_temporal_times[TemporalGroup.REAL_TIME] = new_hour
+            config.name = f"hour_{new_hour}"
 
         # Finally, return only the list of configurations
         return [config for config, _ in result]
 
-    def get_offset_options(self) -> list[IntensityConfig]:
+    def get_scheduling_options(self, include_default: bool = True) -> list[IntensityConfig]:
         """
-        Get three options: One config with an offset of 0 (aka, on-demand encoding),
-        one config with some offset hours, one with fixed hours,
-        Can be used to show the effectiveness of "smart scheduling".
-        The no-offset config is the very first config returned
+        Get scheduling strategy variants to compare in analysis plots.
         """
 
-        result = [deepcopy(self._base_config) for _ in range(3)]
-        # We have three scenario's:
-        # 1. No scheduling: no offset, no fixed hours (aka, on-demand encoding)
-        # 2. Offset scheduling: some offset, no fixed hours (aka, smart scheduling)
-        # 3. Fixed scheduling: no offset, but fixed hours (aka, dumb scheduling)
-        # We need to represent this in the three configs in the result list, somehow...
+        seen_modes: set[SchedulingMode] = set()
+        # mode_values = [self._base_config.scheduling_mode.value] + self._scheduling_mode_options
+        mode_values = [] if not include_default else [self._base_config.scheduling_mode.value]
+        mode_values += self._scheduling_mode_options
 
-        result[0].name = "no_scheduling"
-        result[0].use_temporal_offset = True
-        result[0].temporal_offset = {TemporalGroup.PRE_PROCESSED: 0, TemporalGroup.DISTRIBUTION: 0}
+        configs: list[IntensityConfig] = []
+        for raw_mode in mode_values:
+            try:
+                mode = SchedulingMode(raw_mode)
+            except ValueError:
+                print(f"Warning: Unknown scheduling mode '{raw_mode}' in variants. Skipping this entry.")
+                continue
 
-        result[1].name = "offset_scheduling"
-        result[1].use_temporal_offset = True
-        if result[1].temporal_offset is None:
-            print("Warning: 'temporal_offset' is not defined in the configuration for the offset scheduling scenario. Defaulting to -3 for both temporal groups.")
-            result[1].temporal_offset = {TemporalGroup.PRE_PROCESSED: -3, TemporalGroup.DISTRIBUTION: -3}
+            if mode in seen_modes:
+                continue
+            seen_modes.add(mode)
 
-        result[2].name = "fixed_scheduling"
-        result[2].use_temporal_offset = False
-        if result[2].temporal_fixed is None:
-            print("Warning: 'temporal_fixed' is not defined in the configuration for the fixed scheduling scenario. Defaulting to 12 for both temporal groups.")
-            result[2].temporal_fixed = {TemporalGroup.PRE_PROCESSED: 12, TemporalGroup.DISTRIBUTION: 12}
+            cfg = deepcopy(self._base_config)
+            cfg.scheduling_mode = mode
+            cfg.name = f"scheduling_{mode.value}"
+            configs.append(cfg)
 
-        return result
+        return configs
 

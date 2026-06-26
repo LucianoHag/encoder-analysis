@@ -21,7 +21,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     plot_geo_emissions(encoder_list, store_dir)
     plot_reduction_potential(encoder_list, store_dir)
     plot_reduction_potential_box(encoder_list, store_dir)
-    plot_smart_scheduling(encoder_list, store_dir)
+    plot_scheduling_comparison(encoder_list, store_dir)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
@@ -502,13 +502,16 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
 
     fig.savefig(f"{path}/reduction_potential_box.png")
 
-def plot_smart_scheduling(encoders: EncoderList, path: Path) -> None:
+def plot_scheduling_comparison(encoders: EncoderList, path: Path) -> None:
 
-    # This function plots the difference in emissions between using a 'smart' scheduling
-    # algorithm versus a 'dumb' scheduling algorithm.
+    # This function plots the difference in emissions between scheduling strategies.
 
     config_list = IntensityConfigList()
-    configs = config_list.get_offset_options()
+    configs = config_list.get_scheduling_options(False)
+
+    if len(configs) < 2:
+        print("Warning: Not enough scheduling modes configured to compare scheduling strategies. Skipping scheduling plot.")
+        return
 
     x_axis = np.arange(24, dtype=np.int_)
 
@@ -526,10 +529,12 @@ def plot_smart_scheduling(encoders: EncoderList, path: Path) -> None:
     ax.set_xlabel("Hour of the day")
     ax.set_ylabel("Emissions (gCO2eq)")
     ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
-    ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label="Baseline (no offset)")
+    ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label=f"Baseline ({configs[0].name})")
 
-    ax.set_title(f"Emissions with smart scheduling")
+    base_config = configs[0]
+
+    ax.set_title(f"Scheduling Strategy Emissions Difference on {base_config.date} in {base_config.country}")
     ax.grid(True, which='major', axis="both")
     ax.legend(loc="upper left")
 
-    fig.savefig(f"{path}/smart_scheduling.png")
+    fig.savefig(f"{path}/scheduling_comparison.png")
