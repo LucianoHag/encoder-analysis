@@ -185,6 +185,11 @@ country = "NL" # Country to consider for emissions per hour of day
 temporal_fixed = { "distribution" = 12, "pre_processed" = 12 }   # Temporal times for different temporal groups, in hours
 scheduling_mode = "fixed" # Scheduling strategy used for diurnal emissions: "fixed" or "on_demand"
 
+# The limit to consider awake hours for the potential reduction plot.
+# The array lists the bound as following: [start_hour, end_hour) (end_hour is exclusive)
+# Remove or set to [0, 24] to disable
+awake_hours = [6, 22]
+
 [scenario.emission.variants]
 ####################################################
 # Possible changes for line chart

@@ -116,10 +116,16 @@ class IntensityResponse:
     def __iadd__(self, other: IntensityResponse) -> IntensityResponse:
         return self.__add__(other)
 
-    def get_slice(self, start: datetime, end: datetime | None = None) -> IntensityResponse:
+    def get_slice(self, start: datetime, end: datetime | None = None) -> IntensityResponse | None:
+        """
+        Returns a new IntensityResponse object containing only the data points within the specified time range.
+
+        """
         if end is None:
             end = self.end
         sliced_data = [point for point in self.data if start <= point.timestamp < end]
+        if not sliced_data:
+            return None
         return IntensityResponse(
             country=self.country,
             bidding_zone=self.bidding_zone,

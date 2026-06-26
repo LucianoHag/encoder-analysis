@@ -9,6 +9,7 @@
 ## 3. The intensity for a given country at a given time range
 ## 4. The countries for which you can request data
 
+from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 
 from src.intensity.fetch import IntensityResponse, _fetch_intensity_range, _load_countries, fetch_latest_intensity
@@ -54,12 +55,16 @@ class IntensityCache:
         cached_data = self.cache[country]
 
         # Check if the cached data exists, and if it covers the requested range
-        if cached_data is None or cached_data.start > start or cached_data.end < end:
-            # TODO: fetch required data and store it in the cache!
-            self._append_cache(country, start)
-            # assert start.month == end.month, "Currently only supports fetching data for a single month at a time."
+        # TODO: fix flawed check; if slice isn't fully empty it might still return some IntensityResponse,
+        # but that doesn't mean all data is present...
+        if cached_data is None or (response := cached_data.get_slice(start, end)) is None:
+            start_mut = deepcopy(start)
+            while start_mut < end:
+                self._append_cache(country, start_mut)
+                start_mut = datetime(start_mut.year, start_mut.month + 1, 1, tzinfo=timezone.utc) if start_mut.month < 12 else datetime(start_mut.year + 1, 1, 1, tzinfo=timezone.utc)
             return self._get_range(country, start, end)  # Try again after fetching the data
-        return cached_data.get_slice(start, end)
+
+        return response
 
     def get_daily_intensity(self, country: str, day: date) -> IntensityResponse:
         start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)

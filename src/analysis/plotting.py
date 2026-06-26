@@ -10,7 +10,7 @@ from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
 from src.intensity.config import IntensityConfigList
 from src.parsing.toml_config import TomlConfig
-from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical
+from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
 from src.intensity.fetch import get_countries
 
 
@@ -403,20 +403,10 @@ def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool =
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
-    x_axis = np.arange(24, dtype=np.int_)
-
     base_config_list = IntensityConfigList()
     configs = base_config_list.get_country_options()
-    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
 
-    mins = [min(intensity) for intensity in intensities]
-    maxs = [max(intensity) for intensity in intensities]
-    # Calculate percentage change, but keep it positve: the change is a reduction which would be negative,
-    # but for plotting we keep it positive.
-    if relative:
-        reduction_potential = [(max - min) / max * 100 for max, min in zip(maxs, mins)]
-    else:
-        reduction_potential = [(max - min) for max, min in zip(maxs, mins)]
+    reduction_potential = [calculate_temporal_reduction_potential(config, encoders[0], relative) for config in configs]
     countries = [config.country for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
@@ -430,8 +420,10 @@ def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool =
     if not relative:
         ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    date_str = str(base_config_list.get_base_config().date)
-    ax.set_title(f"Reduction Potential on {date_str}")
+    base_config = base_config_list.get_base_config()
+    date_str = str(base_config.date)
+    awake_range = base_config.get_awake_hours()
+    ax.set_title(f"Reduction Potential on {date_str} {awake_range.start:02d}:00h-{awake_range.stop:02d}:00")
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/reduction_potential.png")
@@ -440,7 +432,6 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
-    x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
     configs = base_config_list.get_country_options()
@@ -468,13 +459,7 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
         for config in configs:
             config.date = config.date.replace(day=day)
 
-        intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
-
-        mins = [min(intensity) for intensity in intensities]
-        maxs = [max(intensity) for intensity in intensities]
-        # Calculate percentage change, but keep it positve: the change is a reduction which would be negative,
-        # but for plotting we keep it positive.
-        reduction_potential = [(max - min) / max * 100 for max, min in zip(maxs, mins)]
+        reduction_potential = [calculate_temporal_reduction_potential(config, encoders[0], relative) for config in configs]
 
         mother_list.append(reduction_potential)
 
@@ -492,12 +477,14 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
 
     ax.boxplot(transpose, tick_labels=countries)
 
-    date_str = base_config_list.get_base_config().date.strftime("%B %Y")
+    base_config = base_config_list.get_base_config()
+    date_str = base_config.date.strftime("%B %Y")
+    awake_range = base_config.get_awake_hours()
     ax.set_xlabel("Country")
     ax.set_ylabel("Reduction potential (%)")
     ax.set_ylim(0, 100)
 
-    ax.set_title(f"Reduction Potential in {date_str}")
+    ax.set_title(f"Reduction Potential in {date_str} {awake_range.start:02d}:00h-{awake_range.stop:02d}:00")
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/reduction_potential_box.png")

@@ -125,3 +125,18 @@ def calculate_emission_data_geographical(countries: list[str], config: Intensity
 
     print() # Flush buffer
     return emissions
+
+def calculate_temporal_reduction_potential(config: IntensityConfig, encoder: EncoderStore, relative: bool = True) -> float:
+    x_axis = np.arange(24, dtype=np.int_)
+
+    intensity = calculate_emission_data_diurnal(x_axis, config, encoder, print_progress=False)
+    intensity = intensity[config.get_awake_hours()] # Only consider awake hours for the potential reduction
+    minimum = np.min(intensity)
+    maximum = np.max(intensity)
+
+    difference = abs(maximum - minimum)
+
+    if relative:
+        return difference / maximum * 100
+    else:
+        return difference

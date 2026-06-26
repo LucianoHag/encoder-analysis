@@ -101,6 +101,11 @@ class IntensityConfig:
         self.view_count = em_cfg.get("view_count", self.__default_view_count)
         self.name = em_cfg.get("name", "default")
 
+        self.awake_hours = em_cfg.get("awake_hours", None)
+        if self.awake_hours is not None and (not isinstance(self.awake_hours, list) or len(self.awake_hours) != 2):
+            print(f"Warning: 'awake_hours' should be a list of two integers. Got: {self.awake_hours}. Ignoring this configuration.")
+            self.awake_hours = None
+
     def __convert_raw_temporal_times(self, raw_times: dict[str, int]) -> dict[TemporalGroup, int]:
         """
         Convert a raw dictionary of temporal times from the configuration file into a dictionary
@@ -140,6 +145,16 @@ class IntensityConfig:
 
     def get_bar_temporal_times(self) -> list[int]:
         return [self._bar_temporal_times[tg] for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS]
+
+    def get_awake_hours(self) -> slice:
+        if self.awake_hours is None:
+            return slice(0, 24)  # Default to the full range of hours if awake_hours is not defined
+        else:
+            start, end = self.awake_hours
+            if not (0 <= start < end <= 23):
+                print(f"Warning: 'awake_hours' values are out of bounds or in incorrect order. Got: {self.awake_hours}. Ignoring this configuration.")
+                return slice(0, 24)
+            return slice(start, end)
 
     def get_default_moment(self) -> IntensityMoment:
         return IntensityMoment(self.date, self.country, self.get_bar_temporal_times())
