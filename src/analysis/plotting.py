@@ -335,12 +335,11 @@ def plot_hourly_emissions(encoders: EncoderList, path: Path) -> None:
 
     for i, intensity in enumerate(intensities):
         ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
-    # ax.plot(x_axis, intensity, label=f"Emissions for {config.view_count} in {config.country}, on {config.date}", linewidth=1.5)
+
     ax.set_xlabel("Hour of the day")
     ax.set_ylabel("Emissions (gCO2eq)")
     ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    # ax.set_title(f"Emissions in {config.country} over the course of {config.date}")
     ax.set_title(f"Emissions")
     ax.grid(True, which='major', axis="x")
     ax.legend(loc="upper left")
@@ -428,7 +427,7 @@ def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool =
 
     fig.savefig(f"{path}/reduction_potential.png")
 
-def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bool = True, wide_range: bool = True) -> None:
+def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bool = True) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
@@ -484,7 +483,7 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
     ax.set_ylabel("Reduction potential (%)")
     ax.set_ylim(0, 100)
 
-    ax.set_title(f"Reduction Potential in {date_str} {awake_range.start:02d}:00h-{awake_range.stop:02d}:00")
+    ax.set_title(f"Reduction Potential in {date_str}, between {awake_range.start:02d}:00-{awake_range.stop:02d}:00")
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/reduction_potential_box.png")

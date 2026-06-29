@@ -49,7 +49,8 @@ class EnergyIntensity:
         intensity = self.intensity_data.data[0].intensity
         return other / intensity
 
-@lru_cache(maxsize=None)
+# @lru_cache(maxsize=None)
+# Lmao, 0 cache hits; forget about it
 def create_energy_intensity(temporal_group: TemporalGroup, moment: IntensityMoment | None = None) -> float:
     """
     Gathers the intensity for this temporal group at the given IntensityMoment

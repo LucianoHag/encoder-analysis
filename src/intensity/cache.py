@@ -17,15 +17,26 @@ from src.intensity.fetch import IntensityResponse, _fetch_intensity_range, _load
 
 class IntensityCache:
     def __init__(self):
-        self.cache: dict[str, IntensityResponse | None] = {}
+        self.cache: dict[str, dict[tuple[int, int], IntensityResponse]] = {}
         countries: dict[str, str] = _load_countries()
         for country in countries.keys():
-            self.cache[country] = None  # Initialize the cache with None for each country
+            self.cache[country] = {}  # Initialize the cache with an empty dict for each country
 
-    def _append_cache(self, country: str, data_date: datetime) -> None:
+    def _has_data(self, country: str, year: int, month: int) -> bool:
+        return (year, month) in self.cache[country]
+
+    def _get_month(self, country: str, year: int, month: int) -> IntensityResponse:
+        """
+        Gets the intensity data for a given country and month from the cache, or fetches it if not present.
+        """
+        assert 1 <= month <= 12, "Month must be between 1 and 12"
+        assert country in self.cache, f"Country '{country}' is not supported."
+        if self._has_data(country, year, month):
+            return self.cache[country][(year, month)]
+
         # fetch the data for the month of the given date, and append it to the cache for the given country
-        month_start = datetime(data_date.year, data_date.month, 1, tzinfo=timezone.utc)
-        month_end = datetime(data_date.year, data_date.month + 1, 1, tzinfo=timezone.utc) if data_date.month < 12 else datetime(data_date.year + 1, 1, 1, tzinfo=timezone.utc)
+        month_start = datetime(year, month, 1, tzinfo=timezone.utc)
+        month_end = datetime(year, month + 1, 1, tzinfo=timezone.utc) if month < 12 else datetime(year + 1, 1, 1, tzinfo=timezone.utc)
 
         if month_end - month_start > timedelta(days=31):
             raise ValueError("Cannot fetch data for more than 31 days at a time.")
@@ -38,12 +49,10 @@ class IntensityCache:
         data = _fetch_intensity_range(country, month_start, month_end)
         print(f"Fetched intensity data for {country} from {month_start} to {month_end}.")
 
-        current_cached = self.cache[country]
-        if current_cached is None:
-            self.cache[country] = data
-        else:
-            self.cache[country] = current_cached + data
+        current_cached: dict[tuple[int, int], IntensityResponse] = self.cache[country]
+        current_cached[(year, month)] = data
 
+        return data
 
     def _get_range(self, country: str, start: datetime, end: datetime) -> IntensityResponse:
         """
@@ -52,17 +61,14 @@ class IntensityCache:
         if country not in self.cache:
             raise ValueError(f"Country '{country}' is not supported.")
 
-        cached_data = self.cache[country]
+        data = self._get_month(country, start.year, start.month)
+        start_mut = datetime(start.year, start.month + 1, 1, tzinfo=timezone.utc) if start.month < 12 else datetime(start.year + 1, 1, 1, tzinfo=timezone.utc)
+        while start_mut < end:
+            data += self._get_month(country, start_mut.year, start_mut.month)
+            start_mut = datetime(start_mut.year, start_mut.month + 1, 1, tzinfo=timezone.utc) if start_mut.month < 12 else datetime(start_mut.year + 1, 1, 1, tzinfo=timezone.utc)
 
-        # Check if the cached data exists, and if it covers the requested range
-        # TODO: fix flawed check; if slice isn't fully empty it might still return some IntensityResponse,
-        # but that doesn't mean all data is present...
-        if cached_data is None or (response := cached_data.get_slice(start, end)) is None:
-            start_mut = deepcopy(start)
-            while start_mut < end:
-                self._append_cache(country, start_mut)
-                start_mut = datetime(start_mut.year, start_mut.month + 1, 1, tzinfo=timezone.utc) if start_mut.month < 12 else datetime(start_mut.year + 1, 1, 1, tzinfo=timezone.utc)
-            return self._get_range(country, start, end)  # Try again after fetching the data
+        response = data.get_slice(start, end)
+        assert response is not None, "Data should have been fetched for the given range, data should not be None"
 
         return response
 
