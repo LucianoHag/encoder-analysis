@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum, IntEnum
 from typing import Any, Callable, Self
 from copy import deepcopy
 
+from src.intensity.cache import get_intensity
 class TemporalGroup(IntEnum):
     REAL_TIME = 0
     PRE_PROCESSED = 1
@@ -14,6 +15,9 @@ class TemporalGroup(IntEnum):
 class SchedulingMode(StrEnum):
     ON_DEMAND = "on_demand"
     FIXED = "fixed"
+    OPTIMAL = "optimal"
+
+OPTIMAL_SEARCH_HOURS = 48  # How many hours before the given hour to search for the optimal hour to use for the temporal groups
 
 class IntensityMoment:
     def __init__(self, date: date, country: str, hours: list[int])-> None:
@@ -94,6 +98,7 @@ class IntensityConfig:
             }
 
         self._scheduling_resolvers: dict[SchedulingMode, Callable[[int], list[int]]] = {
+            SchedulingMode.OPTIMAL: self._resolve_optimal_times,
             SchedulingMode.ON_DEMAND: self._resolve_on_demand_times,
             SchedulingMode.FIXED: self._resolve_fixed_times,
         }
@@ -106,28 +111,27 @@ class IntensityConfig:
             print(f"Warning: 'awake_hours' should be a list of two integers. Got: {self.awake_hours}. Ignoring this configuration.")
             self.awake_hours = None
 
-    def __convert_raw_temporal_times(self, raw_times: dict[str, int]) -> dict[TemporalGroup, int]:
-        """
-        Convert a raw dictionary of temporal times from the configuration file into a dictionary
-        with TemporalGroup keys and integer hour values.
-        """
-        converted_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}
-        for k, v in raw_times.items():
-            if k == "real_time":
-                converted_times[TemporalGroup.REAL_TIME] = v
-            elif k == "pre_processed":
-                converted_times[TemporalGroup.PRE_PROCESSED] = v
-            elif k == "distribution":
-                converted_times[TemporalGroup.DISTRIBUTION] = v
-            else:
-                print(f"Warning: Unknown temporal group '{k}' in bar_temporal_times configuration. Skipping this entry.")
-        return converted_times
+    # def __convert_raw_temporal_times(self, raw_times: dict[str, int]) -> dict[TemporalGroup, int]:
+    #     """
+    #     Convert a raw dictionary of temporal times from the configuration file into a dictionary
+    #     with TemporalGroup keys and integer hour values.
+    #     """
+    #     converted_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}
+    #     for k, v in raw_times.items():
+    #         if k == "real_time":
+    #             converted_times[TemporalGroup.REAL_TIME] = v
+    #         elif k == "pre_processed":
+    #             converted_times[TemporalGroup.PRE_PROCESSED] = v
+    #         elif k == "distribution":
+    #             converted_times[TemporalGroup.DISTRIBUTION] = v
+    #         else:
+    #             print(f"Warning: Unknown temporal group '{k}' in bar_temporal_times configuration. Skipping this entry.")
+    #     return converted_times
 
     def filter_countries(self, countries: list[str]) -> list[str]:
         if not self.country_filter:
             return countries
         else:
-            # return [country for country in countries if country in self.country_filter]
             return [country for country in self.country_filter if country in countries]
 
     def get_temporal_times(self, hour: int) -> list[int]:
@@ -142,6 +146,28 @@ class IntensityConfig:
 
     def _resolve_fixed_times(self, hour: int) -> list[int]:
         return [hour, self.temporal_fixed[TemporalGroup.PRE_PROCESSED], self.temporal_fixed[TemporalGroup.DISTRIBUTION]]
+
+    def _resolve_optimal_times(self, hour: int) -> list[int]:
+        # Define the optimal hours to use for each temporal group based on the provided hour.
+        # How do we determine this? For now, let's use the naive approach: Fetch the carbon intensities, and look for the lowest intensity hour.
+        # Limit the search to 48 hours beforehand, as to not explode the search space.
+        # Steps to take in this function:
+        # 1. Fetch the carbon intensities for the stored date & country (assume diurnal is used with the stored country value!)
+        # 2. Find the lowest intensity hour in the range of [hour-48, hour] (or whatever range is reasonable)
+        # 3. Return the optimal hours for these temporal groups.
+
+        end_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
+        start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # 48 hours before the stored date
+        intensities = get_intensity(self.country, start_date, end_date)  # Fetch the intensity data for the given country and date range
+
+        lowest_intensity = float('inf')
+        optimal_hour = OPTIMAL_SEARCH_HOURS  # Default to the provided hour if no lower intensity is found
+        for i, intensity in enumerate(reversed(intensities)):
+            if i == 0 or intensity.intensity < lowest_intensity:
+                lowest_intensity = intensity.intensity
+                optimal_hour = i
+        # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
+        return [hour, hour-optimal_hour, hour-optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
 
     def get_bar_temporal_times(self) -> list[int]:
         return [self._bar_temporal_times[tg] for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS]
@@ -302,4 +328,3 @@ class IntensityConfigList:
             configs.append(cfg)
 
         return configs
-

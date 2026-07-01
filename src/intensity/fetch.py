@@ -3,8 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
-from typing import Any
-from src.intensity.config import IntensityConfigList
+from typing import Any, Iterator
 
 import requests
 
@@ -44,6 +43,9 @@ class IntensityResponse:
         """
         Allow hourly indexing of the data!
         """
+        # TODO: fix this to not index by a fixed hour, but rather the xth hour of the data:
+        # For example, assume the data starts at 2026-02-03 06:00, and the user wants hour 6, then we should return data point of 06:00 + 6 hours = 12:00, not a data point of 06:00, which is what is currently happening.
+        # For data starting at 00:00 (which is the majority of the data, luckily), both methods return the same result, but for non-00:00 data, the current method is odd.
         for data_point in self.data:
             if data_point.timestamp.hour == hour:
                 return data_point
@@ -87,8 +89,13 @@ class IntensityResponse:
     def __len__(self) -> int:
         return len(self.data)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[IntensityDataPoint]:
         return iter(self.data)
+
+    # Avoid weirdness with reversing an intensity response, it tries to use __get_item__ with values > 24,
+    # which it really isn't built for... This works as a beun until __get_item__ is fixed!
+    def __reversed__(self) -> Iterator[IntensityDataPoint]:
+        return reversed(self.data)
 
     def __add__(self, other: IntensityResponse) -> IntensityResponse:
         if self.country != other.country:
@@ -123,7 +130,7 @@ class IntensityResponse:
         """
         if end is None:
             end = self.end
-        sliced_data = [point for point in self.data if start <= point.timestamp < end]
+        sliced_data = [point for point in self.data if start <= point.timestamp <= end]
         if not sliced_data:
             return None
         return IntensityResponse(
@@ -209,6 +216,7 @@ def get_countries(filter: bool, refresh: bool = False) -> list[str]:
     if not filter:
         return all_countries
     else:
+        from src.intensity.config import IntensityConfigList
         return IntensityConfigList().get_base_config().filter_countries(all_countries)
 
 

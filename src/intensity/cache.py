@@ -9,7 +9,6 @@
 ## 3. The intensity for a given country at a given time range
 ## 4. The countries for which you can request data
 
-from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 
 from src.intensity.fetch import IntensityResponse, _fetch_intensity_range, _load_countries, fetch_latest_intensity
