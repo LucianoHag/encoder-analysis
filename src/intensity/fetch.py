@@ -27,6 +27,9 @@ class IntensityDataPoint:
     def __str__(self) -> str:
         return f"{self.intensity} gCO2eq/kWh at {self.timestamp}"
 
+    def __float__(self):
+        return float(self.intensity)
+
 @dataclass(frozen=True, slots=True)
 class IntensityResponse:
     country: str
@@ -144,6 +147,13 @@ class IntensityResponse:
             data=sliced_data,
             metadata=self.metadata,
         )
+
+    def get_raw_data(self) -> Iterator[float]:
+        """
+        Returns an iterator over the raw intensity values in the data points.
+        """
+        for point in self.data:
+            yield point.intensity
 
 
 def _request_json(

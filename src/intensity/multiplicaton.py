@@ -2,7 +2,7 @@ from .fetch import IntensityResponse
 from .cache import get_daily_intensity
 from datetime import timedelta
 from ..parsing.toml_config import TomlConfig
-from functools import lru_cache
+# from functools import lru_cache
 from .config import IntensityMoment, TemporalGroup
 from math import ceil
 

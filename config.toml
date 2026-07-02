@@ -213,5 +213,5 @@ line_countries = [
 ####################################################
 
 hours = [0, 4, 8, 12, 16, 20] # List of hours to consider for real time comparison
-scheduling_modes = ["optimal", "on_demand", "fixed"] # Modes to compare in scheduling strategy plots
+scheduling_modes = ["optimal", "on_demand", "fixed", "forecast"] # Modes to compare in scheduling strategy plots
 
