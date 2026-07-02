@@ -1,9 +1,10 @@
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum, IntEnum
-import math
 from typing import Any, Self
 from copy import deepcopy
+from statistics import mode
 import numpy as np
+import math
 
 from src.intensity.cache import get_intensity
 class TemporalGroup(IntEnum):
@@ -179,7 +180,26 @@ class IntensityConfig:
         return hours
 
     def _resolve_historical_times(self, hour: int) -> list[int]:
-        pass
+        # General idea: Fetch historical data for HISTORICAL_SEARCH_WEEKS and find the most optimal hour using a mode function
+        # Search through the historical data in 24 hour bins, as that is also how the scheduling is done
+
+        end_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)
+        start_date = end_date - timedelta(weeks=HISTORICAL_SEARCH_WEEKS)
+        intensities = list(get_intensity(self.country, start_date, end_date).get_raw_data())
+
+        # Traverse through the historical data in 24 hour bins, and find the most optimal hour using a mode function
+        optimal_hours = []
+        for i in range(0, len(intensities), 24):
+            bin = intensities[i:i+24]
+            # Find the most optimal hour within this bin
+            optimal_hour = bin.index(min(bin))
+            optimal_hours.append(optimal_hour)
+
+        optimal_hour = mode(optimal_hours)  # Find the most common optimal hour across all bins
+
+        print(f"Historical optimal hour: {optimal_hour}, Date: {self.date}, Country: {self.country}, Hour: {hour}")
+
+        return [hour, optimal_hour, optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
 
     def _resolve_forecast_times(self, hour: int) -> list[int]:
         # As an example, I've taken the forecast from electricitymaps, which they detail in their blog:
