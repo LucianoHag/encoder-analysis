@@ -20,7 +20,7 @@ class SchedulingMode(StrEnum):
     FIXED = "fixed"
     OPTIMAL = "optimal"
     FORECAST = "forecast"
-    HISTORICAL = "historical"  # Not yet implemented, but will be used to fetch historical data for a given date and hour
+    HISTORICAL = "historical"
 
 OPTIMAL_SEARCH_HOURS = 48  # How many hours before the given hour to search for the optimal hour to use for the temporal groups
 FORECAST_MAX_NMAE = 0.3  # Normalized Mean Absolute Error, as a fraction of the average carbon intensity of the grid
@@ -183,7 +183,7 @@ class IntensityConfig:
         # General idea: Fetch historical data for HISTORICAL_SEARCH_WEEKS and find the most optimal hour using a mode function
         # Search through the historical data in 24 hour bins, as that is also how the scheduling is done
 
-        end_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)
+        end_date = datetime(self.date.year, self.date.month, self.date.day, 0, tzinfo=timezone.utc)
         start_date = end_date - timedelta(weeks=HISTORICAL_SEARCH_WEEKS)
         intensities = list(get_intensity(self.country, start_date, end_date).get_raw_data())
 
@@ -196,8 +196,6 @@ class IntensityConfig:
             optimal_hours.append(optimal_hour)
 
         optimal_hour = mode(optimal_hours)  # Find the most common optimal hour across all bins
-
-        print(f"Historical optimal hour: {optimal_hour}, Date: {self.date}, Country: {self.country}, Hour: {hour}")
 
         return [hour, optimal_hour, optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
 
