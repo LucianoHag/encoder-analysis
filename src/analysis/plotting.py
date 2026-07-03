@@ -22,6 +22,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     plot_reduction_potential(encoder_list, store_dir)
     plot_reduction_potential_box(encoder_list, store_dir)
     plot_scheduling_comparison(encoder_list, store_dir)
+    plot_scheduling_comparison(encoder_list, store_dir, True)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
@@ -488,7 +489,7 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
 
     fig.savefig(f"{path}/reduction_potential_box.png")
 
-def plot_scheduling_comparison(encoders: EncoderList, path: Path) -> None:
+def plot_scheduling_comparison(encoders: EncoderList, path: Path, relative: bool = False) -> None:
 
     # This function plots the difference in emissions between scheduling strategies.
 
@@ -503,19 +504,27 @@ def plot_scheduling_comparison(encoders: EncoderList, path: Path) -> None:
 
     intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
 
-    base_intensity = intensities[0]
-    intensities = [intensity - base_intensity for intensity in intensities[1:]]
-
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
+
+    if relative:
+        base_intensity = intensities[0]
+        # TODO: figure out why making it a percentage changes the entire line? Seems odd?
+        intensities = [(intensity - base_intensity) / base_intensity * 100 for intensity in intensities[1:]]
+        ax.set_ylabel("Emissions difference (%)")
+        # ax.yaxis.set_major_formatter(mticker.PercentFormatter())
+    else:
+        ax.plot(x_axis, intensities[0], label=f"Baseline: {configs[0].name}", linewidth=1.5, linestyle="--", color="black")
+        intensities = intensities[1:]
+        ax.set_ylabel("Emissions increase (+ gCO2eq)")
+        ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
     for i, intensity in enumerate(intensities):
         ax.plot(x_axis, intensity, label=f"{configs[i+1].name}", linewidth=1.5)
 
     ax.set_xlabel("Hour of the day")
-    ax.set_ylabel("Emissions (gCO2eq)")
-    ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
-    ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label=f"Baseline ({configs[0].name})")
+    if relative:
+        ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label=f"Baseline ({configs[0].name})")
 
     base_config = configs[0]
 
@@ -523,4 +532,4 @@ def plot_scheduling_comparison(encoders: EncoderList, path: Path) -> None:
     ax.grid(True, which='major', axis="both")
     ax.legend(loc="upper left")
 
-    fig.savefig(f"{path}/scheduling_comparison.png")
+    fig.savefig(f"{path}/scheduling_comparison{'_rel' if relative else '_abs'}.png")

@@ -17,7 +17,7 @@ class TemporalGroup(IntEnum):
 
 class SchedulingMode(StrEnum):
     ON_DEMAND = "on_demand"
-    FIXED = "fixed"
+    MANUAL = "manual"
     OPTIMAL = "optimal"
     FORECAST = "forecast"
     HISTORICAL = "historical"
@@ -88,21 +88,21 @@ class IntensityConfig:
         if "temporal_offset" in em_cfg or "use_temporal_offset" in em_cfg:
             print("Warning: 'temporal_offset' and 'use_temporal_offset' are deprecated and ignored.")
 
-        raw_mode = em_cfg.get("scheduling_mode", SchedulingMode.FIXED.value)
+        raw_mode = em_cfg.get("scheduling_mode", SchedulingMode.MANUAL.value)
         try:
             self.scheduling_mode = SchedulingMode(raw_mode)
         except ValueError:
-            print(f"Warning: Unknown scheduling mode '{raw_mode}'. Defaulting to '{SchedulingMode.FIXED.value}'.")
-            self.scheduling_mode = SchedulingMode.FIXED
+            print(f"Warning: Unknown scheduling mode '{raw_mode}'. Defaulting to '{SchedulingMode.MANUAL.value}'.")
+            self.scheduling_mode = SchedulingMode.MANUAL
 
-        fixed_dict: dict[str, int] | None = em_cfg.get("temporal_fixed")  # type: ignore
-        if fixed_dict is None:
-            print("Warning: 'temporal_fixed' is not defined in the configuration. Defaulting to default hour for all variable temporal groups.")
-            self.temporal_fixed = {TemporalGroup.PRE_PROCESSED: self.__default_hour, TemporalGroup.DISTRIBUTION: self.__default_hour}
+        manual_dict: dict[str, int] | None = em_cfg.get("temporal_manual")  # type: ignore
+        if manual_dict is None:
+            print("Warning: 'temporal_manual' is not defined in the configuration. Defaulting to default hour for all variable temporal groups.")
+            self.temporal_manual = {TemporalGroup.PRE_PROCESSED: self.__default_hour, TemporalGroup.DISTRIBUTION: self.__default_hour}
         else:
-            self.temporal_fixed = {
-                TemporalGroup.PRE_PROCESSED: fixed_dict.get("pre_processed", self.__default_hour),
-                TemporalGroup.DISTRIBUTION: fixed_dict.get("distribution", self.__default_hour),
+            self.temporal_manual = {
+                TemporalGroup.PRE_PROCESSED: manual_dict.get("pre_processed", self.__default_hour),
+                TemporalGroup.DISTRIBUTION: manual_dict.get("distribution", self.__default_hour),
             }
 
         self.view_count = em_cfg.get("view_count", self.__default_view_count)
@@ -140,7 +140,7 @@ class IntensityConfig:
         match self.scheduling_mode:
             case SchedulingMode.OPTIMAL: return self._resolve_optimal_times(hour, self.date)
             case SchedulingMode.ON_DEMAND: return self._resolve_on_demand_times(hour)
-            case SchedulingMode.FIXED: return self._resolve_fixed_times(hour)
+            case SchedulingMode.MANUAL: return self._resolve_maual_times(hour)
             case SchedulingMode.HISTORICAL: return self._resolve_historical_times(hour)
             case SchedulingMode.FORECAST: return self._resolve_forecast_times(hour)
             case _: raise ValueError(f"Unknown scheduling mode: {self.scheduling_mode}")
@@ -148,8 +148,8 @@ class IntensityConfig:
     def _resolve_on_demand_times(self, hour: int) -> list[int]:
         return [hour, hour, hour]
 
-    def _resolve_fixed_times(self, hour: int) -> list[int]:
-        return [hour, self.temporal_fixed[TemporalGroup.PRE_PROCESSED], self.temporal_fixed[TemporalGroup.DISTRIBUTION]]
+    def _resolve_maual_times(self, hour: int) -> list[int]:
+        return [hour, self.temporal_manual[TemporalGroup.PRE_PROCESSED], self.temporal_manual[TemporalGroup.DISTRIBUTION]]
 
     def _resolve_optimal_times(self, hour: int, date: date, intensities: list[float] | None = None) -> list[int]:
         # Define the optimal hours to use for each temporal group based on the provided hour.
@@ -321,7 +321,7 @@ class IntensityConfigList:
         self._country_options: list[str] = [self._base_config.country] + variants.get("line_countries", [])
 
         self._hour_options: list[int] = [self._base_config.get_bar_temporal_times()[TemporalGroup.REAL_TIME]] + variants.get("hours", [])
-        self._scheduling_mode_options: list[str] = variants.get("scheduling_modes", [SchedulingMode.ON_DEMAND.value, SchedulingMode.FIXED.value])
+        self._scheduling_mode_options: list[str] = variants.get("scheduling_modes", [SchedulingMode.ON_DEMAND.value, SchedulingMode.MANUAL.value])
 
     def get_default_moment(self) -> IntensityMoment:
         return self._base_config.get_default_moment()
@@ -379,8 +379,8 @@ class IntensityConfigList:
         result = [(deepcopy(self._base_config), opt) for opt in hour_options]
 
         # Then, change the real-time hour for every configuration.
-        if self._base_config.scheduling_mode != SchedulingMode.FIXED:
-            print("Warning: The scheduling mode is not set to 'fixed'. The `get_hour_options` method is yet unable to deal with this!")
+        if self._base_config.scheduling_mode != SchedulingMode.MANUAL:
+            print("Warning: The scheduling mode is not set to 'manual'. The `get_hour_options` method is yet unable to deal with this!")
 
         for config, new_hour in result:
             config._bar_temporal_times[TemporalGroup.REAL_TIME] = new_hour
