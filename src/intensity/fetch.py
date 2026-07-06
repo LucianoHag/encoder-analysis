@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Iterator
 
@@ -46,48 +46,7 @@ class IntensityResponse:
         """
         Allow hourly indexing of the data!
         """
-        # TODO: fix this to not index by a fixed hour, but rather the xth hour of the data:
-        # For example, assume the data starts at 2026-02-03 06:00, and the user wants hour 6, then we should return data point of 06:00 + 6 hours = 12:00, not a data point of 06:00, which is what is currently happening.
-        # For data starting at 00:00 (which is the majority of the data, luckily), both methods return the same result, but for non-00:00 data, the current method is odd.
-        for data_point in self.data:
-            if data_point.timestamp.hour == hour:
-                return data_point
-        # If the hour isn't in the response, interpolate between the two closest data points
-        before = None
-        after = None
-        for data_point in self.data:
-            if data_point.timestamp.hour < hour:
-                before = data_point
-            elif data_point.timestamp.hour > hour and after is None:
-                after = data_point
-                break
-
-        timestamp: datetime
-        intensity: float
-        if before is not None and after is not None:
-            # TODO: more advanced interpolation, such as linear interpolation, for example:
-            # hour = 6, start.hour = 5, end.hour = 12 -> you'd want the value to be closer to the start than end,
-            # since it's more likely to be closer to the actual value we're after.
-            intensity = before.intensity + after.intensity / 2
-            timestamp = before.timestamp.replace(hour=hour)
-        elif before is None and after is not None:
-            # If there's no data point before the requested hour, use the first data point
-            timestamp = after.timestamp.replace(hour=hour)
-            intensity = after.intensity
-        elif before is not None and after is None:
-            # If there's no data point after the requested hour, use the last data point
-            timestamp = before.timestamp.replace(hour=hour)
-            intensity = before.intensity
-        else:
-            raise IndexError(f"No data points available for hour {hour}")
-
-        return_val = IntensityDataPoint(
-            timestamp=timestamp,
-            intensity=intensity,
-            generation_mix={}, # Empty interpolation mix, since we don't have any data for it ¯\_(ツ)_/¯
-            is_estimated=True,
-        )
-        return return_val
+        return self.data[hour]
 
     def __len__(self) -> int:
         return len(self.data)
@@ -196,20 +155,114 @@ def _parse_data_point(raw_point: dict[str, Any]) -> IntensityDataPoint:
         is_estimated=bool(raw_point.get("is_estimated", False)),
     )
 
+def _patch_data(unpatched_data: list[IntensityDataPoint], start_date: datetime, end_date: datetime) -> list[IntensityDataPoint]:
+    """
+    Return continuous hourly data from start_date through end_date (inclusive).
+
+    Behavior:
+    - Exact timestamps from the API are kept as-is.
+    - Missing timestamps between known points are filled with estimated points.
+    - If missing before the first known point, the first known intensity is extended backwards.
+    - If missing after the last known point, the last known intensity is extended forwards.
+    - For interior gaps, estimated intensity uses the midpoint of neighboring known intensities.
+    """
+    if not unpatched_data:
+        raise ValueError("No data points available to patch")
+    if end_date < start_date:
+        raise ValueError("end_date must be greater than or equal to start_date")
+
+    increment = timedelta(hours=1)
+
+    # Normalize ordering and collapse duplicate timestamps (keep the last item per timestamp).
+    deduplicated_by_timestamp: dict[datetime, IntensityDataPoint] = {}
+    for point in unpatched_data:
+        deduplicated_by_timestamp[point.timestamp] = point
+
+    known_points = sorted(deduplicated_by_timestamp.values(), key=lambda p: p.timestamp)
+    patched_data: list[IntensityDataPoint] = []
+
+    current = start_date
+    previous_known: IntensityDataPoint | None = None
+    next_index = 0
+
+    # Walk the requested range one hour at a time and decide what value belongs to each hour.
+    while current < end_date:
+        # Move the pointer forward until it reaches the first known point at or after current.
+        # Everything strictly before current becomes the latest point "behind" us.
+        while next_index < len(known_points) and known_points[next_index].timestamp < current:
+            previous_known = known_points[next_index]
+            next_index += 1
+
+        # Best case: the API already has an exact value for this timestamp, so keep it unchanged.
+        if next_index < len(known_points) and known_points[next_index].timestamp == current:
+            exact = known_points[next_index]
+            patched_data.append(exact)
+            previous_known = exact
+            next_index += 1
+            current += increment
+            continue
+
+        # No exact point for current hour. Determine neighbors around current:
+        # - previous_known is the closest known value before current
+        # - next_known is the closest known value after current
+        next_known = known_points[next_index] if next_index < len(known_points) else None
+        if previous_known is not None and next_known is not None:
+            # Interior gap: estimate from both sides (currently midpoint interpolation).
+            # TODO: consider more types of interpolation (e.g. something like linear interpolation for example)
+            estimated_intensity = (previous_known.intensity + next_known.intensity) / 2
+        elif previous_known is not None:
+            # Right-edge gap: no future point exists, so extend last known intensity forward.
+            estimated_intensity = previous_known.intensity
+        elif next_known is not None:
+            # Left-edge gap: no past point exists yet, so extend first known intensity backward.
+            estimated_intensity = next_known.intensity
+        else:
+            # Defensive guard: impossible in normal flow because unpatched_data is non-empty.
+            raise ValueError("No known data points available to estimate missing values")
+
+        patched_data.append(
+            IntensityDataPoint(
+                timestamp=current,
+                intensity=estimated_intensity,
+                generation_mix={},
+                is_estimated=True,
+            )
+        )
+        current += increment
+
+    return patched_data
+
+def _assert_data_integrity(data: list[IntensityDataPoint]) -> None:
+    """
+    Checks if the data is continuous and has no holes in it.
+    Returns True if the data is continuous, False otherwise.
+    """
+    if len(data) < 2:
+        return
+
+    for i in range(1, len(data)):
+        assert (data[i].timestamp - data[i - 1].timestamp) == timedelta(hours=1), f"Data is not continuous at moment {data[i].timestamp.isoformat()}. Previous moment: {data[i - 1].timestamp.isoformat()}. Difference: {(data[i].timestamp - data[i - 1].timestamp)}"
+    return
+
 
 def _parse_intensity_response(raw_response: dict[str, Any]) -> IntensityResponse:
+    unpatched_data: list[IntensityDataPoint] = [_parse_data_point(item) for item in raw_response.get("data", [])]
+    start_date = _parse_datetime(str(raw_response["start"]))
+    end_date = _parse_datetime(str(raw_response["end"]))
+    patched_data = _patch_data(unpatched_data, start_date, end_date)
+    _assert_data_integrity(patched_data)
+
     return IntensityResponse(
         country=str(raw_response["country"]),
         bidding_zone=str(raw_response["bidding_zone"]),
-        start=_parse_datetime(str(raw_response["start"])),
-        end=_parse_datetime(str(raw_response["end"])),
+        start=start_date,
+        end=end_date,
         granularity=str(raw_response.get("granularity", "hourly")),
         unit=str(raw_response.get("unit", "gCO2eq/kWh")),
         method=str(raw_response.get("method", "location-based")),
-        data=[_parse_data_point(item) for item in raw_response.get("data", [])],
+        data=patched_data,
         metadata=dict(raw_response.get("metadata", {})),
     )
-
 
 @lru_cache(maxsize=1)
 def _load_countries() -> dict[str, str]:

@@ -167,24 +167,20 @@ class IntensityConfig:
             start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # 48 hours before the stored date
             intensities = get_intensity(self.country, start_date, end_date).data  # Fetch the intensity data for the given country and date range
 
-        lowest_intensity = float('inf')
+        lowest_intensity = intensities[-1].intensity
         optimal_hour = intensities[-1].timestamp  # Default to the 'current' hour if no lower intensity is found
-        iteration = enumerate(reversed(intensities))
-        for i, intensity in iteration:
-            if i == 0 or intensity.intensity < lowest_intensity:
+        iteration = reversed(intensities[:-1])
+        for intensity in iteration:
+            if intensity.intensity < lowest_intensity:
                 lowest_intensity = intensity.intensity
                 optimal_hour = intensity.timestamp
 
         offset_time: timedelta = (intensities[-1].timestamp - optimal_hour)
         offset_hour: int = int(offset_time.total_seconds() / 3600)  # Convert to hours
-        hours = [hour, hour - offset_hour, hour - offset_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
-
-        # Debug prints
-        # print(f"End hour: {hour}, end date: {intensities[-1].timestamp}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
 
         # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
-        # return [hour, hour-optimal_hour, hour-optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
-        # print(f"Optimal hours: {hours}, Date: {date}, Country: {self.country}, Hour: {hour}, Lowest intensity: {lowest_intensity}")
+        hours = [hour, hour - offset_hour, hour - offset_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
+
         return hours
 
     def _resolve_historical_times(self, hour: int) -> list[int]:
