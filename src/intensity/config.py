@@ -7,6 +7,8 @@ import numpy as np
 import math
 
 from src.intensity.cache import get_intensity
+from src.intensity.fetch import IntensityDataPoint
+
 class TemporalGroup(IntEnum):
     REAL_TIME = 0
     PRE_PROCESSED = 1
@@ -151,7 +153,7 @@ class IntensityConfig:
     def _resolve_maual_times(self, hour: int) -> list[int]:
         return [hour, self.temporal_manual[TemporalGroup.PRE_PROCESSED], self.temporal_manual[TemporalGroup.DISTRIBUTION]]
 
-    def _resolve_optimal_times(self, hour: int, date: date, intensities: list[float] | None = None) -> list[int]:
+    def _resolve_optimal_times(self, hour: int, date: date, intensities: list[IntensityDataPoint] | None = None) -> list[int]:
         # Define the optimal hours to use for each temporal group based on the provided hour.
         # How do we determine this? For now, let's use the naive approach: Fetch the carbon intensities, and look for the lowest intensity hour.
         # Limit the search to 48 hours beforehand, as to not explode the search space.
@@ -163,17 +165,23 @@ class IntensityConfig:
         if intensities is None:
             end_date = datetime(date.year, date.month, date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
             start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # 48 hours before the stored date
-            intensities = list(get_intensity(self.country, start_date, end_date).get_raw_data())  # Fetch the intensity data for the given country and date range
+            intensities = get_intensity(self.country, start_date, end_date).data  # Fetch the intensity data for the given country and date range
 
         lowest_intensity = float('inf')
-        optimal_hour = 0  # Default to the provided hour if no lower intensity is found
+        optimal_hour = intensities[-1].timestamp  # Default to the 'current' hour if no lower intensity is found
         iteration = enumerate(reversed(intensities))
         for i, intensity in iteration:
-            if i == 0 or intensity < lowest_intensity:
-                lowest_intensity = intensity
-                optimal_hour = i
+            if i == 0 or intensity.intensity < lowest_intensity:
+                lowest_intensity = intensity.intensity
+                optimal_hour = intensity.timestamp
 
-        hours = [hour, hour - optimal_hour, hour - optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
+        offset_time: timedelta = (intensities[-1].timestamp - optimal_hour)
+        offset_hour: int = int(offset_time.total_seconds() / 3600)  # Convert to hours
+        hours = [hour, hour - offset_hour, hour - offset_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
+
+        # Debug prints
+        # print(f"End hour: {hour}, end date: {intensities[-1].timestamp}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
+
         # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
         # return [hour, hour-optimal_hour, hour-optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
         # print(f"Optimal hours: {hours}, Date: {date}, Country: {self.country}, Hour: {hour}, Lowest intensity: {lowest_intensity}")
@@ -181,18 +189,35 @@ class IntensityConfig:
 
     def _resolve_historical_times(self, hour: int) -> list[int]:
         # General idea: Fetch historical data for HISTORICAL_SEARCH_WEEKS and find the most optimal hour using a mode function
-        # Search through the historical data in 24 hour bins, as that is also how the scheduling is done
+        # Search through the historical data day by day, as that is also how the scheduling is done
 
         end_date = datetime(self.date.year, self.date.month, self.date.day, 0, tzinfo=timezone.utc)
         start_date = end_date - timedelta(weeks=HISTORICAL_SEARCH_WEEKS)
-        intensities = list(get_intensity(self.country, start_date, end_date).get_raw_data())
+        intensities = get_intensity(self.country, start_date, end_date)
 
-        # Traverse through the historical data in 24 hour bins, and find the most optimal hour using a mode function
+        # Traverse through the historical data day by day, and find the most optimal hour using a mode function
         optimal_hours = []
-        for i in range(0, len(intensities), 24):
-            bin = intensities[i:i+24]
-            # Find the most optimal hour within this bin
-            optimal_hour = bin.index(min(bin))
+        day_diff = timedelta(days=1)
+        range_start_date = end_date - day_diff
+        for i in range(0, HISTORICAL_SEARCH_WEEKS * 7):
+            # Get slice to search
+            bin = intensities.get_slice(range_start_date, end_date)
+
+            # Update dates for next iteration
+            end_date = range_start_date
+            range_start_date = range_start_date - day_diff
+
+            # Continue if the slice is None
+            if not bin:
+                continue
+
+            # Find optimal hour and append it to the list
+            optimal_hour = -1
+            lowest_intensity = float('inf')
+            for intensity in bin:
+                if intensity.intensity < lowest_intensity:
+                    lowest_intensity = intensity.intensity
+                    optimal_hour = intensity.timestamp.hour
             optimal_hours.append(optimal_hour)
 
         optimal_hour = mode(optimal_hours)  # Find the most common optimal hour across all bins
@@ -215,8 +240,8 @@ class IntensityConfig:
         # 1.1 Fetch the true data for the real-time date/hour, and the day before it
         end_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
         start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # Since we're using the optimal search function
-        true_intensities: list[float] = list(get_intensity(self.country, start_date, end_date).get_raw_data())  # Fetch the intensity data for the given country and date range
-        intensities = np.array(true_intensities)  # Convert to numpy array for easier manipulation
+        true_intensities: list[IntensityDataPoint] = get_intensity(self.country, start_date, end_date).data  # Fetch the intensity data for the given country and date range
+        intensities = np.array([intensity.intensity for intensity in true_intensities])  # Convert to numpy array for easier manipulation
 
         # 1.2: derive the variables needed for the standard deviation
         sigma_z = 0.1  # Arbitrary standard deviation: will be rescaled after
@@ -245,6 +270,9 @@ class IntensityConfig:
         log_errors *= scaling_factor  # TODO: fix assumption that e^z is approximately 1+z for small z, dunno how large becomes in this model :shrug:
         forecasted_intensities = intensities * np.exp(log_errors)
 
+        # 1.5? Turn forcasted intensities back into IntensityDataPoints to give to _resolve_optimal_times function, which expects a list of IntensityDataPoints
+        forecasted_intensities = [IntensityDataPoint(timestamp=intensity.timestamp, intensity=float(forecasted_intensities[i]), generation_mix = {}, is_estimated = True) for i, intensity in enumerate(true_intensities)]
+
         # Debugging prints:
         # print(f"Forecasted intensities: {forecasted_intensities.tolist()}")
         # diff = np.diff(forecasted_intensities)
@@ -254,7 +282,7 @@ class IntensityConfig:
         # print(f"nMAE offset: {target_nmae - nmae_forecasted}, nMAE offset pre-scaling: {target_nmae - current_nmae}")
 
         # 2: Use forecasted data to determine the optimal hours for the temporal groups, similar to how it's done in the _resolve_optimal_times function.
-        hours = self._resolve_optimal_times(hour, self.date, forecasted_intensities.tolist())
+        hours = self._resolve_optimal_times(hour, self.date, forecasted_intensities)
 
         return hours
 
@@ -413,7 +441,7 @@ class IntensityConfigList:
 
             cfg = deepcopy(self._base_config)
             cfg.scheduling_mode = mode
-            cfg.name = f"scheduling_{mode.value}"
+            cfg.name = mode.value
             configs.append(cfg)
 
         return configs

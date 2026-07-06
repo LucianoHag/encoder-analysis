@@ -533,3 +533,88 @@ def plot_scheduling_comparison(encoders: EncoderList, path: Path, relative: bool
     ax.legend(loc="upper left")
 
     fig.savefig(f"{path}/scheduling_comparison{'_rel' if relative else '_abs'}.png")
+
+def plot_scheduling_comparison_box(encoders: EncoderList, path: Path, relative: bool = False) -> None:
+    # This function plots the difference in emissions between scheduling strategies.
+
+    config_list = IntensityConfigList()
+    configs = config_list.get_scheduling_options(False)
+
+    if len(configs) < 2:
+        print("Warning: Not enough scheduling modes configured to compare scheduling strategies. Skipping scheduling plot.")
+        return
+
+    mother_list = []
+
+    iteration_total = 31
+    iter_nr = 0
+    iter_percentage = 0
+    base_date = config_list.get_base_config().date
+
+    # General idea of the box-plot I want to create
+    # I'd like to have a subplot for each strategy, and an x-axis for each country to consider
+    # Then, the y-axis will show the percentage difference in emissions between the baseline and the given strategy
+    # The percentage difference in emissions will be a box, which shows the distribution of the values over a full month
+    # The daily aggregation method is to varied, but for now it's a simple average of all the hours in a day.
+
+    for day in range(1, 32):
+        # Test if we can set the date to this day, if not, we skip it. This is because some months don't have 31 days.
+        try:
+            base_date = base_date.replace(day=day)
+        except ValueError:
+            # This day doesn't exist for this month, so we skip it (and all days still remaining ofc)
+            print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+            break
+
+        if base_date >= date.today():
+            # This day is in the future, so we skip it (and all days still remaining ofc)
+            print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+            break
+
+        for config in configs:
+            config.date = config.date.replace(day=day)
+
+        x_axis = np.arange(24, dtype=np.int_)
+        intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
+
+        if relative:
+            base_intensity = intensities[0]
+            intensities = [(intensity - base_intensity) / base_intensity * 100 for intensity in intensities[1:]]
+            for i, intensity in enumerate(intensities):
+                if np.any(intensity < 0):
+                    print(f"Warning: Negative intensity values found for day {day}, for strategy {configs[i+1].name}. This may indicate an issue with the data or calculations.")
+        else:
+            intensities = [intensity - intensities[0] for intensity in intensities[1:]]
+
+        # TODO: method of reducing intensities to a single number, improve over just simply averaging if possible
+        intensities = [np.mean(intensity) for intensity in intensities]
+
+        mother_list.append(intensities)
+
+        iter_nr += 1
+        iter_percentage = int(iter_nr/iteration_total * 100)
+        print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+    print() # Move to the next line, to continue after the iteration counter
+
+    transpose = np.array(mother_list)
+
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    strategies = [config.name for config in configs[1:]]
+
+    ax.boxplot(transpose, tick_labels=strategies)
+
+    base_config = config_list.get_base_config()
+    date_str = base_config.date.strftime("%B %Y")
+    # awake_range = base_config.get_awake_hours()
+    ax.set_xlabel("Strategy")
+    ax.set_ylabel("Emissions difference (%)")
+    # ax.set_ylim(0, 100)
+
+    # ax.set_title(f"Reduction Potential in {date_str}, between {awake_range.start:02d}:00-{awake_range.stop:02d}:00")
+    ax.set_title(f"Scheduling Strategy Emissions Difference in {date_str} in {base_config.country}")
+    ax.grid(True, which='major', axis="y")
+
+    fig.savefig(f"{path}/scheduling_comparison_box.png")
+
