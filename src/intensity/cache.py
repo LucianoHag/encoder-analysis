@@ -46,7 +46,7 @@ class IntensityCache:
             month_end = datetime(current_date.year, current_date.month, current_date.day, tzinfo=timezone.utc)
 
         data = _fetch_intensity_range(country, month_start, month_end)
-        print(f"Fetched intensity data for {country} from {month_start} to {month_end}.")
+        # print(f"Fetched intensity data for {country} from {month_start} to {month_end}.")
 
         current_cached: dict[tuple[int, int], IntensityResponse] = self.cache[country]
         current_cached[(year, month)] = data
@@ -62,7 +62,7 @@ class IntensityCache:
 
         data = self._get_month(country, start.year, start.month)
         start_mut = datetime(start.year, start.month + 1, 1, tzinfo=timezone.utc) if start.month < 12 else datetime(start.year + 1, 1, 1, tzinfo=timezone.utc)
-        while start_mut < end:
+        while start_mut <= end:
             data += self._get_month(country, start_mut.year, start_mut.month)
             start_mut = datetime(start_mut.year, start_mut.month + 1, 1, tzinfo=timezone.utc) if start_mut.month < 12 else datetime(start_mut.year + 1, 1, 1, tzinfo=timezone.utc)
 

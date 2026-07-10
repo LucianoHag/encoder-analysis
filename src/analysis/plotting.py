@@ -1,4 +1,6 @@
 from datetime import date
+from math import ceil, sqrt
+from typing import Callable
 
 import numpy as np
 import numpy.typing as npt
@@ -8,7 +10,7 @@ from pathlib import Path
 from src.data.enums import EnergyOrigin
 from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
-from src.intensity.config import IntensityConfigList
+from src.intensity.config import IntensityConfig, IntensityConfigList
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
 from src.intensity.fetch import get_countries
@@ -16,13 +18,14 @@ from src.intensity.fetch import get_countries
 
 # Wow such a good name, nicely done man!
 def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
-    plot_hourly_emissions(encoder_list, store_dir)
-    plot_hourly_emissions_countries(encoder_list, store_dir)
-    plot_geo_emissions(encoder_list, store_dir)
-    plot_reduction_potential(encoder_list, store_dir)
-    plot_reduction_potential_box(encoder_list, store_dir)
-    plot_scheduling_comparison(encoder_list, store_dir)
-    plot_scheduling_comparison(encoder_list, store_dir, True)
+    # plot_hourly_emissions(encoder_list, store_dir)
+    # plot_hourly_emissions_countries(encoder_list, store_dir)
+    # plot_geo_emissions(encoder_list, store_dir)
+    # plot_reduction_potential(encoder_list, store_dir)
+    # plot_reduction_potential_box(encoder_list, store_dir)
+    # plot_scheduling_comparison(encoder_list, store_dir)
+    # plot_scheduling_comparison(encoder_list, store_dir, True)
+    plot_scheduling_comparison_box(encoder_list, store_dir, True)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
@@ -328,7 +331,7 @@ def plot_hourly_emissions(encoders: EncoderList, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
-    configs = base_config_list.get_date_options()
+    configs = base_config_list.get_date_options(False)
     intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
@@ -391,7 +394,7 @@ def plot_geo_emissions(encoders: EncoderList, path: Path, relative_emissions: bo
     else:
         ax.set_ylabel("Emissions (gCO2eq)")
 
-    title = f"{"Relative e" if relative_emissions else "E"}missions over different countries on {config_list.get_base_config().date}"
+    title = f"{"Relative e" if relative_emissions else "E"}missions over different countries on {config_list.get_base_value('date')}"
 
     ax.set_title(title)
     ax.grid(True, which='major', axis="y")
@@ -420,9 +423,8 @@ def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool =
     if not relative:
         ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    base_config = base_config_list.get_base_config()
-    date_str = str(base_config.date)
-    awake_range = base_config.get_awake_hours()
+    date_str = str(base_config_list.get_base_value('date'))
+    awake_range = base_config_list.get_base_value('get_awake_hours')()
     ax.set_title(f"Reduction Potential on {date_str} {awake_range.start:02d}:00h-{awake_range.stop:02d}:00")
     ax.grid(True, which='major', axis="y")
 
@@ -435,12 +437,14 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
 
     base_config_list = IntensityConfigList()
     configs = base_config_list.get_country_options()
-    mother_list = []
 
+    # mother_list = plot_over_month(base_config_list.get_base_value('date'), configs, lambda config: calculate_temporal_reduction_potential(config, encoders[0], relative))
+
+    mother_list = []
     iteration_total = 31
     iter_nr = 0
     iter_percentage = 0
-    base_date = base_config_list.get_base_config().date
+    base_date = base_config_list.get_base_value('date')
 
     for day in range(1, 32):
         # Test if we can set the date to this day, if not, we skip it. This is because some months don't have 31 days.
@@ -477,9 +481,9 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
 
     ax.boxplot(transpose, tick_labels=countries)
 
-    base_config = base_config_list.get_base_config()
-    date_str = base_config.date.strftime("%B %Y")
-    awake_range = base_config.get_awake_hours()
+    base_date = base_config_list.get_base_value('date')
+    date_str = base_date.strftime("%B %Y")
+    awake_range = base_config_list.get_base_value('get_awake_hours')() # A little hacky, whoops
     ax.set_xlabel("Country")
     ax.set_ylabel("Reduction potential (%)")
     ax.set_ylim(0, 100)
@@ -538,24 +542,116 @@ def plot_scheduling_comparison_box(encoders: EncoderList, path: Path, relative: 
     # This function plots the difference in emissions between scheduling strategies.
 
     config_list = IntensityConfigList()
-    configs = config_list.get_scheduling_options(False)
 
-    if len(configs) < 2:
-        print("Warning: Not enough scheduling modes configured to compare scheduling strategies. Skipping scheduling plot.")
-        return
+    countries = config_list.get_raw_country_options()[:4]  # Limit to 4 countries for now, otherwise the graph looks awful
+    data_dict = {}
+    strategy_names = None
+
+    for country in countries:
+        base_config = config_list.get_base_config()
+        base_config.country = country
+        configs = config_list.get_scheduling_options(False, base_config=base_config)
+
+        if len(configs) < 2:
+            print("Warning: Not enough scheduling modes configured to compare scheduling strategies. Skipping scheduling plot.")
+            return
+
+        if strategy_names is None:
+            strategy_names = [config.name for config in configs[1:]]  # We need this later, easy to calculate here already
+
+        mother_list = []
+
+        iteration_total = 31
+        iter_nr = 0
+        iter_percentage = 0
+        base_date = base_config.date
+
+        # General idea of the box-plot I want to create
+        # I'd like to have a subplot for each strategy, and an x-axis for each country to consider
+        # Then, the y-axis will show the percentage difference in emissions between the baseline and the given strategy
+        # The percentage difference in emissions will be a box, which shows the distribution of the values over a full month
+        # The daily aggregation method is to varied, but for now it's a simple average of all the hours in a day.
+
+        for day in range(1, 32):
+            # Test if we can set the date to this day, if not, we skip it. This is because some months don't have 31 days.
+            try:
+                base_date = base_date.replace(day=day)
+            except ValueError:
+                # This day doesn't exist for this month, so we skip it (and all days still remaining ofc)
+                print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+                break
+
+            if base_date >= date.today():
+                # This day is in the future, so we skip it (and all days still remaining ofc)
+                print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+                break
+
+            for config in configs:
+                config.date = config.date.replace(day=day)
+
+            x_axis = np.arange(24, dtype=np.int_)
+            intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
+
+            base_intensity = intensities.pop(0)
+            intensities = [intensity - base_intensity for intensity in intensities]
+            if relative:
+                intensities = [intensity / base_intensity * 100 for intensity in intensities]
+
+            for i, intensity in enumerate(intensities):
+                # Ignore small (presumably floating point) errors, but warn if there are any significant negative values
+                if np.any(intensity < -0.0001):
+                    print(f"Warning: Negative intensity values found for day {day}, for strategy {configs[i+1].name} in country {configs[i+1].country}: {intensity[intensity < 0]}.")
+                    print(f"Indices of negative values: {np.where(intensity < 0)}")
+
+            # TODO: method of reducing intensities to a single number, improve over just simply averaging if possible
+            intensities = [np.mean(intensity) for intensity in intensities]
+
+            mother_list.append(intensities)
+
+            iter_nr += 1
+            iter_percentage = int(iter_nr/iteration_total * 100)
+            print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
+        print() # Move to the next line, to continue after the iteration counter
+
+        transpose = np.array(mother_list)
+        data_dict[country] = transpose
+
+    fig = plt.figure(figsize=(8, 6))
+    dims = ceil(sqrt(len(data_dict)))
+    for i, (country, data) in enumerate(data_dict.items()):
+        ax = fig.add_subplot(dims, dims, i+1)
+
+        ax.boxplot(data, tick_labels=strategy_names)
+        ax.set_title(f"{country}")
+        ax.set_xlabel("Strategy")
+        ax.set_ylabel("Emissions difference (%)")
+        ax.grid(True, which='major', axis="y")
+
+    fig.savefig(f"{path}/scheduling_comparison_box.png")
+
+    # TODO: use in the scheduling comparison box plot with the function below
+    # def _reduce_func(config: IntensityConfig) -> float:
+    #     x_axis = np.arange(24, dtype=np.int_)
+    #     intensities = calculate_emission_data_diurnal(x_axis, config, encoders[0], False)
+    #     if relative:
+    #         base_intensity = calculate_emission_data_diurnal(x_axis, config_list.get_base_config(), encoders[0], False)
+    #         intensities = (intensities - base_intensity) / base_intensity * 100
+    #     else:
+    #         base_intensity = calculate_emission_data_diurnal(x_axis, config_list.get_base_config(), encoders[0], False)
+    #         intensities = intensities - base_intensity
+    #     return float(np.mean(intensities))  # TODO: consider other ways to reduce a 24-hour intensity profile to a single number, such as median or weighted average
+
+# TODO: needs some more work to be viable for the scheduling (which is dependent on the base value in the list, difficult to extract a common function then)
+def plot_over_month(base_date: date, configs: list[IntensityConfig], config_func: Callable[[IntensityConfig], float]) -> list[list[float]]:
+    """
+    Helper function to create box-plots over a month.
+    """
 
     mother_list = []
 
     iteration_total = 31
     iter_nr = 0
     iter_percentage = 0
-    base_date = config_list.get_base_config().date
-
-    # General idea of the box-plot I want to create
-    # I'd like to have a subplot for each strategy, and an x-axis for each country to consider
-    # Then, the y-axis will show the percentage difference in emissions between the baseline and the given strategy
-    # The percentage difference in emissions will be a box, which shows the distribution of the values over a full month
-    # The daily aggregation method is to varied, but for now it's a simple average of all the hours in a day.
 
     for day in range(1, 32):
         # Test if we can set the date to this day, if not, we skip it. This is because some months don't have 31 days.
@@ -574,47 +670,15 @@ def plot_scheduling_comparison_box(encoders: EncoderList, path: Path, relative: 
         for config in configs:
             config.date = config.date.replace(day=day)
 
-        x_axis = np.arange(24, dtype=np.int_)
-        intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
+        values = [config_func(config) for config in configs]
 
-        if relative:
-            base_intensity = intensities[0]
-            intensities = [(intensity - base_intensity) / base_intensity * 100 for intensity in intensities[1:]]
-            for i, intensity in enumerate(intensities):
-                if np.any(intensity < 0):
-                    print(f"Warning: Negative intensity values found for day {day}, for strategy {configs[i+1].name}. This may indicate an issue with the data or calculations.")
-        else:
-            intensities = [intensity - intensities[0] for intensity in intensities[1:]]
-
-        # TODO: method of reducing intensities to a single number, improve over just simply averaging if possible
-        intensities = [np.mean(intensity) for intensity in intensities]
-
-        mother_list.append(intensities)
+        mother_list.append(values)
 
         iter_nr += 1
         iter_percentage = int(iter_nr/iteration_total * 100)
         print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
     print() # Move to the next line, to continue after the iteration counter
 
-    transpose = np.array(mother_list)
+    return mother_list
 
-    fig = plt.figure(figsize=(8, 6))
-    ax = fig.add_subplot(1, 1, 1)
-
-    strategies = [config.name for config in configs[1:]]
-
-    ax.boxplot(transpose, tick_labels=strategies)
-
-    base_config = config_list.get_base_config()
-    date_str = base_config.date.strftime("%B %Y")
-    # awake_range = base_config.get_awake_hours()
-    ax.set_xlabel("Strategy")
-    ax.set_ylabel("Emissions difference (%)")
-    # ax.set_ylim(0, 100)
-
-    # ax.set_title(f"Reduction Potential in {date_str}, between {awake_range.start:02d}:00-{awake_range.stop:02d}:00")
-    ax.set_title(f"Scheduling Strategy Emissions Difference in {date_str} in {base_config.country}")
-    ax.grid(True, which='major', axis="y")
-
-    fig.savefig(f"{path}/scheduling_comparison_box.png")
 

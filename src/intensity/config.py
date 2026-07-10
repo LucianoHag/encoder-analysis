@@ -162,7 +162,9 @@ class IntensityConfig:
         # 2. Find the lowest intensity hour in the range of [hour-48, hour] (or whatever range is reasonable)
         # 3. Return the optimal hours for these temporal groups.
 
+        true_intensities: bool = False
         if intensities is None:
+            true_intensities = True
             end_date = datetime(date.year, date.month, date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
             start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # 48 hours before the stored date
             intensities = get_intensity(self.country, start_date, end_date).data  # Fetch the intensity data for the given country and date range
@@ -177,6 +179,9 @@ class IntensityConfig:
 
         offset_time: timedelta = (intensities[-1].timestamp - optimal_hour)
         offset_hour: int = int(offset_time.total_seconds() / 3600)  # Convert to hours
+
+        if date.day == 1 and hour == 0 and true_intensities:
+            print(f"end date: {date}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
 
         # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
         hours = [hour, hour - offset_hour, hour - offset_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
@@ -218,6 +223,9 @@ class IntensityConfig:
 
         optimal_hour = mode(optimal_hours)  # Find the most common optimal hour across all bins
 
+        if hour == 0 and self.date.day == 1:
+            print(f"Historical optimal hour for {self.date} at hour {hour}: {optimal_hour}")
+
         return [hour, optimal_hour, optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
 
     def _resolve_forecast_times(self, hour: int) -> list[int]:
@@ -236,7 +244,8 @@ class IntensityConfig:
         # 1.1 Fetch the true data for the real-time date/hour, and the day before it
         end_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
         start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # Since we're using the optimal search function
-        true_intensities: list[IntensityDataPoint] = get_intensity(self.country, start_date, end_date).data  # Fetch the intensity data for the given country and date range
+        intensity_response = get_intensity(self.country, start_date, end_date)
+        true_intensities: list[IntensityDataPoint] = intensity_response.data  # Fetch the intensity data for the given country and date range
         intensities = np.array([intensity.intensity for intensity in true_intensities])  # Convert to numpy array for easier manipulation
 
         # 1.2: derive the variables needed for the standard deviation
@@ -279,6 +288,9 @@ class IntensityConfig:
 
         # 2: Use forecasted data to determine the optimal hours for the temporal groups, similar to how it's done in the _resolve_optimal_times function.
         hours = self._resolve_optimal_times(hour, self.date, forecasted_intensities)
+        # if hour == 0 and self.date.day == 1:
+        #     opt_index = (hour - hours[1]) * -1  # Don't ask, it's correct
+        #     print(f"Forecasted optimal hours for {self.date} at hour {hour}: {hours}, with true intensity: {true_intensities[opt_index]}")
 
         return hours
 
@@ -345,23 +357,47 @@ class IntensityConfigList:
         self._country_options: list[str] = [self._base_config.country] + variants.get("line_countries", [])
 
         self._hour_options: list[int] = [self._base_config.get_bar_temporal_times()[TemporalGroup.REAL_TIME]] + variants.get("hours", [])
-        self._scheduling_mode_options: list[str] = variants.get("scheduling_modes", [SchedulingMode.ON_DEMAND.value, SchedulingMode.MANUAL.value])
+        raw_modes = variants.get("scheduling_modes", [])
+        if not raw_modes:
+            print("Warning: No scheduling modes defined in the configuration. Defaulting to ['optimal', 'on_demand', 'manual'].")
+            raw_modes = [SchedulingMode.OPTIMAL.value, SchedulingMode.ON_DEMAND.value, SchedulingMode.MANUAL.value]
+        if raw_modes[0] != SchedulingMode.OPTIMAL.value:
+            print(f"Warning: The first scheduling mode in the configuration is not 'optimal'. It is recommended to have 'optimal' as the first option. Got: {raw_modes[0]}")
+        self._scheduling_mode_options: list[str] = raw_modes
 
     def get_default_moment(self) -> IntensityMoment:
         return self._base_config.get_default_moment()
 
     def get_base_config(self) -> IntensityConfig:
-        return self._base_config
+        """
+        Get a copy of the base config. If there's any value of the config needed, use the get_base_value() function instead!
+        """
+        return deepcopy(self._base_config)
 
-    def get_date_options(self, include_default: bool = True) -> list[IntensityConfig]:
+    def get_base_value(self, attribute: str) -> Any:
+        """
+        Get a reference to the base config's attribute value. This should not be modified!
+        """
+        if not hasattr(self._base_config, attribute):
+            raise AttributeError(f"Base config does not have an attribute named '{attribute}'")
+        return getattr(self._base_config, attribute)
+
+    def get_raw_country_options(self) -> list[str]:
+        return self._country_options
+
+    def get_date_options(self, include_default: bool = True, base_config: IntensityConfig | None = None) -> list[IntensityConfig]:
         """
         Get a few different date options for the line chart mainly? Maybe even bar chart tho? whatever works ig
         """
+        # Allow for base config to be overridden if desired
+        base_config = base_config if base_config is not None else self._base_config
+
         # Filter out the default if requested, it should be the first option in the option list
         options = self._date_options if include_default else self._date_options[1:]
 
         # Make a copy of the base configuration for every date option in the configuration
-        result = [(deepcopy(self._base_config), opt) for opt in options]
+        # TODO: possibly use replace instead of deepcopy? Allows for changes to be given immediately!
+        result = [(deepcopy(base_config), opt) for opt in options]
 
         # Then, change the date for every configuration in the list to the accompanying date option
         for config, new_date in result:
@@ -371,15 +407,18 @@ class IntensityConfigList:
         # Finally, return only the list of configurations
         return [config for config, _ in result]
 
-    def get_country_options(self, include_default: bool = True) -> list[IntensityConfig]:
+    def get_country_options(self, include_default: bool = True, base_config: IntensityConfig | None = None) -> list[IntensityConfig]:
         """
         Made for the line chart, so there isn't just a single country for which the emissions are calculated
         """
+        # Allow for base config to be overridden if desired
+        base_config = base_config if base_config is not None else self._base_config
+
         # Filter out the default if requested, it should be the first option in the option list
         options = self._country_options if include_default else self._country_options[1:]
 
         # Make a copy of the base configuration for every country option in the configuration
-        result = [(deepcopy(self._base_config), opt) for opt in options]
+        result = [(deepcopy(base_config), opt) for opt in options]
 
         # Then, change the country for every configuration in the list to the accompanying country option
         for config, new_country in result:
@@ -389,10 +428,13 @@ class IntensityConfigList:
         # Finally, return only the list of configurations
         return [config for config, _ in result]
 
-    def get_hour_options(self, include_default: bool = True, override_hours: list[int] | None = None) -> list[IntensityConfig]:
+    def get_hour_options(self, include_default: bool = True, override_hours: list[int] | None = None, base_config: IntensityConfig | None = None) -> list[IntensityConfig]:
         """
         Made for the bar chart, so each country can have a few different hours for the real-time temporal group!
         """
+        # Allow for base config to be overridden if desired
+        base_config = base_config if base_config is not None else self._base_config
+
         # Filter out the default if requested, it should be the first option in the option list
         hour_options = self._hour_options if include_default else self._hour_options[1:]
 
@@ -400,10 +442,10 @@ class IntensityConfigList:
         hour_options = override_hours if override_hours is not None else hour_options
 
         # Make a copy of the base configuration for every hour option in the configuration
-        result = [(deepcopy(self._base_config), opt) for opt in hour_options]
+        result = [(deepcopy(base_config), opt) for opt in hour_options]
 
         # Then, change the real-time hour for every configuration.
-        if self._base_config.scheduling_mode != SchedulingMode.MANUAL:
+        if base_config.scheduling_mode != SchedulingMode.MANUAL:
             print("Warning: The scheduling mode is not set to 'manual'. The `get_hour_options` method is yet unable to deal with this!")
 
         for config, new_hour in result:
@@ -413,14 +455,16 @@ class IntensityConfigList:
         # Finally, return only the list of configurations
         return [config for config, _ in result]
 
-    def get_scheduling_options(self, include_default: bool = True) -> list[IntensityConfig]:
+    def get_scheduling_options(self, include_default: bool = True, base_config: IntensityConfig | None = None) -> list[IntensityConfig]:
         """
         Get scheduling strategy variants to compare in analysis plots.
         """
+        # Allow for base config to be overridden if desired
+        base_config = base_config if base_config is not None else self._base_config
 
         seen_modes: set[SchedulingMode] = set()
         # mode_values = [self._base_config.scheduling_mode.value] + self._scheduling_mode_options
-        mode_values = [] if not include_default else [self._base_config.scheduling_mode.value]
+        mode_values = ["optimal"] if not include_default else ["optimal", base_config.scheduling_mode.value]
         mode_values += self._scheduling_mode_options
 
         configs: list[IntensityConfig] = []
@@ -435,7 +479,7 @@ class IntensityConfigList:
                 continue
             seen_modes.add(mode)
 
-            cfg = deepcopy(self._base_config)
+            cfg = deepcopy(base_config)
             cfg.scheduling_mode = mode
             cfg.name = mode.value
             configs.append(cfg)
