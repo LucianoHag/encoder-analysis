@@ -180,12 +180,6 @@ class IntensityConfig:
         offset_time: timedelta = (intensities[-1].timestamp - optimal_hour)
         offset_hour: int = int(offset_time.total_seconds() / 3600)  # Convert to hours
 
-        if hour == 3 and self.date.day == 13 and true_intensities:
-            print(f"end date: {date}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
-
-        if hour == 11 and self.date.day == 9 and true_intensities:
-            print(f"end date: {date}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
-
         # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
         hours = [hour, hour - offset_hour, hour - offset_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
 
@@ -225,9 +219,6 @@ class IntensityConfig:
             optimal_hours.append(optimal_hour)
 
         optimal_hour = mode(optimal_hours)  # Find the most common optimal hour across all bins
-
-        if hour == 3 and self.date.day == 13:
-            print(f"Historical optimal hour for {self.date} at hour {hour}: {optimal_hour}")
 
         return [hour, optimal_hour, optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
 
@@ -448,9 +439,6 @@ class IntensityConfigList:
         result = [(deepcopy(base_config), opt) for opt in hour_options]
 
         # Then, change the real-time hour for every configuration.
-        if base_config.scheduling_mode != SchedulingMode.MANUAL:
-            print("Warning: The scheduling mode is not set to 'manual'. The `get_hour_options` method is yet unable to deal with this!")
-
         for config, new_hour in result:
             config._bar_temporal_times[TemporalGroup.REAL_TIME] = new_hour
             config.name = f"hour_{new_hour}"

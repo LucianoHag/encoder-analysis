@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EnergyOrigin
-from src.data.encoder_store import EncoderConfig, EncoderStore, EncoderList
+from src.data.encoder_store import EmissionsList, EncoderConfig, EncoderStore, EncoderList
 from src.data.configuration import Configuration
 from src.intensity.config import IntensityConfig, IntensityConfigList
 from src.parsing.toml_config import TomlConfig
@@ -18,14 +18,17 @@ from src.intensity.fetch import get_countries
 
 # Wow such a good name, nicely done man!
 def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
-    # plot_hourly_emissions(encoder_list, store_dir)
-    # plot_hourly_emissions_countries(encoder_list, store_dir)
-    # plot_geo_emissions(encoder_list, store_dir)
-    # plot_reduction_potential(encoder_list, store_dir)
-    # plot_reduction_potential_box(encoder_list, store_dir)
-    # plot_scheduling_comparison(encoder_list, store_dir)
-    plot_scheduling_comparison(encoder_list, store_dir, True)
-    plot_scheduling_comparison_box(encoder_list, store_dir, True)
+    base_config = IntensityConfigList().get_base_config()
+    emissions_list = EmissionsList(encoder_list, base_config)
+
+    plot_hourly_emissions(emissions_list, store_dir)
+    plot_hourly_emissions_countries(emissions_list, store_dir)
+    plot_geo_emissions(emissions_list, store_dir)
+    plot_reduction_potential(emissions_list, store_dir)
+    plot_reduction_potential_box(emissions_list, store_dir)
+    plot_scheduling_comparison(emissions_list, store_dir)
+    plot_scheduling_comparison(emissions_list, store_dir, True)
+    plot_scheduling_comparison_box(emissions_list, store_dir, True)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
@@ -327,7 +330,7 @@ def plot_inverted(config: Configuration, path: Path) -> None:
     fig.savefig(f"{path}/inverted_graph.png")
 
 
-def plot_hourly_emissions(encoders: EncoderList, path: Path) -> None:
+def plot_hourly_emissions(encoders: EmissionsList, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
@@ -350,7 +353,7 @@ def plot_hourly_emissions(encoders: EncoderList, path: Path) -> None:
 
     fig.savefig(f"{path}/hourly_emissions.png")
 
-def plot_hourly_emissions_countries(encoders: EncoderList, path: Path) -> None:
+def plot_hourly_emissions_countries(encoders: EmissionsList, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
@@ -373,7 +376,7 @@ def plot_hourly_emissions_countries(encoders: EncoderList, path: Path) -> None:
 
     fig.savefig(f"{path}/hourly_emissions_countries.png")
 
-def plot_geo_emissions(encoders: EncoderList, path: Path, relative_emissions: bool = False):
+def plot_geo_emissions(encoders: EmissionsList, path: Path, relative_emissions: bool = False):
     x_axis = get_countries(True)
 
     config_list = IntensityConfigList()
@@ -402,7 +405,7 @@ def plot_geo_emissions(encoders: EncoderList, path: Path, relative_emissions: bo
 
     fig.savefig(f"{path}/country_emissions.png")
 
-def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool = True) -> None:
+def plot_reduction_potential(encoders: EmissionsList, path: Path, relative: bool = True) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
@@ -430,7 +433,7 @@ def plot_reduction_potential(encoders: EncoderList, path: Path, relative: bool =
 
     fig.savefig(f"{path}/reduction_potential.png")
 
-def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bool = True) -> None:
+def plot_reduction_potential_box(encoders: EmissionsList, path: Path, relative: bool = True) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
@@ -493,7 +496,7 @@ def plot_reduction_potential_box(encoders: EncoderList, path: Path, relative: bo
 
     fig.savefig(f"{path}/reduction_potential_box.png")
 
-def plot_scheduling_comparison(encoders: EncoderList, path: Path, relative: bool = False) -> None:
+def plot_scheduling_comparison(encoders: EmissionsList, path: Path, relative: bool = False) -> None:
 
     # This function plots the difference in emissions between scheduling strategies.
 
@@ -541,7 +544,7 @@ def plot_scheduling_comparison(encoders: EncoderList, path: Path, relative: bool
 
     fig.savefig(f"{path}/scheduling_comparison{'_rel' if relative else '_abs'}.png")
 
-def plot_scheduling_comparison_box(encoders: EncoderList, path: Path, relative: bool = False) -> None:
+def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative: bool = False) -> None:
     # This function plots the difference in emissions between scheduling strategies.
 
     config_list = IntensityConfigList()

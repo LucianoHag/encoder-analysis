@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.intensity.config import IntensityMoment
+from src.intensity.config import IntensityConfig, IntensityMoment
 from .enums import NetworkType, EnergyOrigin
 import src.data.configuration as cfg
 from src.intensity.multiplicaton import create_energy_intensity
@@ -43,32 +43,15 @@ class EncoderStore:
         fixed = NetworkType.FIXED_NETWORK
         self.E_NW_VP = config.VP_copy_count * config.time_Rx * (config.p_NW_UT_0[fixed] + config.p_NW_UT_r[fixed] * self.bit_rate) / 3600
 
-    def calculate_energy_components(self, device_count: int, intensities: dict[TemporalGroup, float] | None = None) -> list[float]:
+    def calculate_energy_components(self, device_count: int) -> list[float]:
         # Calculate energies for User Terminals (UT's)
-        # First line: The energy used by the devices for receiving a video
-        # Second line: The energy used by the devices for transmitting a video
-        # Third line: The energy used by devices both sending and receiving a video
-        E_UT = (device_count * self.c.UT_Rx_count * self.c.time_Rx * (self.c.p_UT_0 + self.c.p_UT_Rx) +
-                device_count * self.c.UT_Tx_count * self.c.time_Tx * (self.c.p_UT_0 + self.c.p_UT_Tx) +
-                device_count * self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx * (self.c.p_UT_0 + self.c.p_UT_Tx + self.c.p_UT_Rx)) / 3600
-        E_UT = np.sum(E_UT)
+        E_UT = self._calc_E_UT(device_count)
 
         # VP calculations
-        VP_Tx_count = np.sum(device_count * self.c.UT_Rx_count)
-        # E_VP_Tx: The energy used by the video provider for sending the video to consumers
-        E_VP_Tx = self.c.eta_VP * VP_Tx_count * self.B_r * self.c.e_VP_Rx
+        E_VP_Tx = self._calc_E_VP_Tx(device_count)
 
         # E_NW_UT: the energy usage for the network nodes dealing with user requests (in kWh)
-        # First line: The amount of devices multiplied with the array of devices receiving, transmitting and doing both, multiplied with the time this is done for
-        # Second line: The network power usage as a linear, E = ax + b, function, where x is the bit rate, and a and b are customizable parameters based on the type of network used
-        E_NW_UT = np.sum(device_count * (self.c.UT_Rx_count * self.c.time_Rx + self.c.UT_Tx_count * self.c.time_Tx + self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx) *
-                        (self.c.p_NW_UT_0[self.c.network_type] + self.c.p_NW_UT_r[self.c.network_type] * self.bit_rate)) / 3600
-
-        # If intensities is not None, we're calculating emissions, and need to multiply these values!
-        if intensities is not None:
-            E_UT *= intensities[TemporalGroup.REAL_TIME]
-            E_VP_Tx *= intensities[TemporalGroup.REAL_TIME]
-            E_NW_UT *= intensities[TemporalGroup.REAL_TIME]
+        E_NW_UT = self._calc_E_NW_UT(device_count)
 
         # Calculate the total energy usage of the Network (NW) part
         E_NW = E_NW_UT + self.E_NW_VP
@@ -78,9 +61,6 @@ class EncoderStore:
         E_VP = self.c.E_VP_0 + E_VP_Tx + self.E_VP_Rx + self.E_VP_copy + \
                 self.E_VP_dec + self.E_VP_enc + self.E_VP_store
 
-        # Calculate the total energy usage through the individual parts
-        # E_total: float = np.sum(E_UT) + E_VP + E_NW
-
         origin_list: list[float] = list()
         origin_list.insert(EnergyOrigin.USER_TERMINAL, E_UT)
         origin_list.insert(EnergyOrigin.VIDEO_PROVIDER, E_VP)
@@ -88,60 +68,34 @@ class EncoderStore:
 
         return origin_list
 
-    def multiply_emissions(self, intensities: dict[TemporalGroup, float]) -> None:
-        """
-        Multiply the energy usage of each component with the energy intensity of the corresponding temporal group, to get the carbon emissions for each component.
-        """
-        self.E_VP_Rx    *= intensities[TemporalGroup.REAL_TIME]
+    def _calc_E_UT(self, device_count: int) -> float:
+        # Calculate energies for User Terminals (UT's)
+        # First line: The energy used by the devices for receiving a video
+        # Second line: The energy used by the devices for transmitting a video
+        # Third line: The energy used by devices both sending and receiving a video
+        E_UT = (device_count * self.c.UT_Rx_count * self.c.time_Rx * (self.c.p_UT_0 + self.c.p_UT_Rx) +
+                device_count * self.c.UT_Tx_count * self.c.time_Tx * (self.c.p_UT_0 + self.c.p_UT_Tx) +
+                device_count * self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx * (self.c.p_UT_0 + self.c.p_UT_Tx + self.c.p_UT_Rx)) / 3600
+        return np.sum(E_UT)
 
-        self.E_VP_copy  *= intensities[TemporalGroup.DISTRIBUTION]
-        self.E_NW_VP    *= intensities[TemporalGroup.DISTRIBUTION]
+    def _calc_E_VP_Tx(self, device_count: int) -> float:
+        VP_Tx_count = np.sum(device_count * self.c.UT_Rx_count)
+        # E_VP_Tx: The energy used by the video provider for sending the video to consumers
+        E_VP_Tx = self.c.eta_VP * VP_Tx_count * self.B_r * self.c.e_VP_Rx
+        return E_VP_Tx
 
-        self.E_VP_dec   *= intensities[TemporalGroup.PRE_PROCESSED]
-        self.E_VP_enc   *= intensities[TemporalGroup.PRE_PROCESSED]
-
-        self.E_VP_store *= intensities[TemporalGroup.CONTINOUS]
-        return
-
-    def divide_emissions(self, intensities: dict[TemporalGroup, float]) -> None:
-        """
-        Divide the emissions values by the energy intensity of the corresponding temporal group, to get back the energy usage for each component.
-        """
-        self.E_VP_Rx    = self.E_VP_Rx / intensities[TemporalGroup.REAL_TIME]
-
-        self.E_VP_copy  = self.E_VP_copy / intensities[TemporalGroup.DISTRIBUTION]
-        self.E_NW_VP    = self.E_NW_VP / intensities[TemporalGroup.DISTRIBUTION]
-
-        self.E_VP_dec   = self.E_VP_dec / intensities[TemporalGroup.PRE_PROCESSED]
-        self.E_VP_enc   = self.E_VP_enc / intensities[TemporalGroup.PRE_PROCESSED]
-
-        self.E_VP_store = self.E_VP_store / intensities[TemporalGroup.CONTINOUS]
-
-        return
+    def _calc_E_NW_UT(self, device_count: int) -> float:
+        # E_NW_UT: the energy usage for the network nodes dealing with user requests (in kWh)
+        # First line: The amount of devices multiplied with the array of devices receiving, transmitting and doing both, multiplied with the time this is done for
+        # Second line: The network power usage as a linear, E = ax + b, function, where x is the bit rate, and a and b are customizable parameters based on the type of network used
+        E_NW_UT = np.sum(device_count * (self.c.UT_Rx_count * self.c.time_Rx + self.c.UT_Tx_count * self.c.time_Tx + self.c.UT_Tx_Rx_count * self.c.time_Tx_Rx) *
+                        (self.c.p_NW_UT_0[self.c.network_type] + self.c.p_NW_UT_r[self.c.network_type] * self.bit_rate)) / 3600
+        return E_NW_UT
 
 
     def calculate_energy_usage(self, device_count: int) -> float:
         components = self.calculate_energy_components(device_count)
         return sum(components)
-
-    def calculate_emissions(self, device_count: int, moment: IntensityMoment) -> float:
-        # Turn calculated energy usages into emissions values
-        # Setup intensities for the functions to use
-        intensities = {
-            TemporalGroup.REAL_TIME: create_energy_intensity(TemporalGroup.REAL_TIME, moment),
-            TemporalGroup.PRE_PROCESSED: create_energy_intensity(TemporalGroup.PRE_PROCESSED, moment),
-            TemporalGroup.DISTRIBUTION: create_energy_intensity(TemporalGroup.DISTRIBUTION  , moment),
-            TemporalGroup.CONTINOUS: create_energy_intensity(TemporalGroup.CONTINOUS, moment)
-        }
-
-        # Actually calculate the emissions
-        self.multiply_emissions(intensities)
-        emissions = self.calculate_energy_components(device_count, intensities)
-
-        # Divide the emissions back to get the energy usage, to keep the state of this object consistent for future calculations
-        self.divide_emissions(intensities)
-
-        return sum(emissions)
 
     def __repr__(self) -> str:
         return f"<EncoderStore object with name: {self.name} and bit rate {self.enc_cfg.bit_rate:.2f} Mbps>"
@@ -176,3 +130,100 @@ class EncoderList:
     def __len__(self):
         return len(self.encoders)
 
+class EncoderEmissions:
+
+    def __init__(self, store: EncoderStore, view_config: int | IntensityConfig) -> None:
+        # TODO: determine how to initialize this class, it kind of makes sense to have a instantiated EncoderStore object passed in, but maybe then it's best to not extend the class?
+        # Have to figure something out...
+        self.store = store
+
+        if isinstance(view_config, IntensityConfig):
+            view_count: int = view_config.view_count
+        else:
+            view_count: int = view_config
+
+        self.E_UT = store._calc_E_UT(view_count)
+        self.E_VP_Tx = store._calc_E_VP_Tx(view_count)
+        self.E_NW_UT = store._calc_E_NW_UT(view_count)
+
+    def get_emissions(self, intensities: dict[TemporalGroup, float]) -> list[float]:
+        """
+        Multiply the energy usage of each component with the energy intensity of the corresponding temporal group, to get the carbon emissions for each component.
+        """
+        assert self.E_NW_UT is not None, "Energy components have not been stored yet. Should have been calculated during instantiation of the class!"
+        assert self.E_UT is not None, "Energy components have not been stored yet. Should have been calculated during instantiation of the class!"
+        assert self.E_VP_Tx is not None, "Energy components have not been stored yet. Should have been calculated during instantiation of the class!"
+
+        # Shorthand for the store object, just to increase readability of the code below
+        store = self.store
+
+        C_VP_Rx    = store.E_VP_Rx * intensities[TemporalGroup.REAL_TIME]
+
+        C_VP_copy  = store.E_VP_copy * intensities[TemporalGroup.DISTRIBUTION]
+        C_NW_VP    = store.E_NW_VP * intensities[TemporalGroup.DISTRIBUTION]
+
+        C_VP_dec   = store.E_VP_dec * intensities[TemporalGroup.PRE_PROCESSED]
+        C_VP_enc   = store.E_VP_enc * intensities[TemporalGroup.PRE_PROCESSED]
+
+        C_VP_store = store.E_VP_store * intensities[TemporalGroup.CONTINOUS]
+        C_VP_0     = store.c.E_VP_0 * intensities[TemporalGroup.REAL_TIME]
+
+        C_UT       = self.E_UT * intensities[TemporalGroup.REAL_TIME]
+        C_VP_Tx    = self.E_VP_Tx * intensities[TemporalGroup.REAL_TIME]
+        C_NW_UT    = self.E_NW_UT * intensities[TemporalGroup.REAL_TIME]
+
+        C_VP = C_VP_0 + C_VP_Tx + C_VP_Rx + C_VP_copy + C_VP_dec + C_VP_enc + C_VP_store
+
+        origin_list: list[float] = list()
+        origin_list.insert(EnergyOrigin.USER_TERMINAL, C_UT)
+        origin_list.insert(EnergyOrigin.VIDEO_PROVIDER, C_VP)
+        origin_list.insert(EnergyOrigin.NETWORK, C_NW_UT + C_NW_VP)
+
+        return origin_list
+
+    def calculate_emissions(self, moment: IntensityMoment) -> float:
+        # TODO: figure out which parameters to take, an intensitymoment or a dict of intensities, where does the responsibility of intensity calculation lie?
+
+        intensities = self.calculate_intensities(moment)
+        emissions = self.get_emissions(intensities)
+
+        return sum(emissions)
+
+    def calculate_intensities(self, moment: IntensityMoment) -> dict[TemporalGroup, float]:
+        intensities = {
+            TemporalGroup.REAL_TIME: create_energy_intensity(TemporalGroup.REAL_TIME, moment),
+            TemporalGroup.PRE_PROCESSED: create_energy_intensity(TemporalGroup.PRE_PROCESSED, moment),
+            TemporalGroup.DISTRIBUTION: create_energy_intensity(TemporalGroup.DISTRIBUTION  , moment),
+            TemporalGroup.CONTINOUS: create_energy_intensity(TemporalGroup.CONTINOUS, moment)
+        }
+        return intensities
+
+    @property
+    def name(self):
+        return self.store.name
+
+class EmissionsList:
+
+    def __init__(self, encoders: EncoderList, config: IntensityConfig | int) -> None:
+        self.encoders = list(map(lambda enc: EncoderEmissions(enc, config), encoders))
+
+    def __getitem__(self, key: int | str) -> EncoderEmissions:
+        # Simple integer indexing
+        if isinstance(key, int):
+            return self.encoders[key]
+        # Indexing by name is also possible
+        elif isinstance(key, str):
+            item = [x for x in self.encoders if x.name == key]
+            return item[0]
+        raise ValueError
+
+    # Would've been nice to have had in __getitem__(), but dealing
+    # with two separate return types is annoying so yeah, separate function it is lol
+    def get_slice(self, slice: slice) -> list[EncoderEmissions]:
+        return self.encoders[slice]
+
+    def __iter__(self):
+        return iter(self.encoders)
+
+    def __len__(self):
+        return len(self.encoders)
