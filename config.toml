@@ -182,8 +182,9 @@ temporal_times = { "real_time" = 12, "distribution" = 3, "pre_processed" = 0 } #
 # Emissions per hour of day parameters
 country = "NL" # Country to consider for emissions per hour of day
 
-temporal_manual = { "distribution" = 17, "pre_processed" = 17 }   # Temporal times for different temporal groups, in hours
-scheduling_mode = "optimal" # Scheduling strategy used for diurnal emissions
+temporal_manual = { "distribution" = 17, "pre_processed" = 17 } # Temporal times for different temporal groups, in hours
+scheduling_mode = "optimal"                                     # Scheduling strategy used for diurnal emissions
+# scheduling_mode = "on_demand" # Scheduling strategy used for diurnal emissions
 
 # The limit to consider awake hours for the potential reduction plot.
 # The array lists the bound as following: [start_hour, end_hour) (end_hour is exclusive)

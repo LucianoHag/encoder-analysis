@@ -24,7 +24,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     # plot_reduction_potential(encoder_list, store_dir)
     # plot_reduction_potential_box(encoder_list, store_dir)
     # plot_scheduling_comparison(encoder_list, store_dir)
-    # plot_scheduling_comparison(encoder_list, store_dir, True)
+    plot_scheduling_comparison(encoder_list, store_dir, True)
     plot_scheduling_comparison_box(encoder_list, store_dir, True)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
@@ -498,11 +498,13 @@ def plot_scheduling_comparison(encoders: EncoderList, path: Path, relative: bool
     # This function plots the difference in emissions between scheduling strategies.
 
     config_list = IntensityConfigList()
-    configs = config_list.get_scheduling_options(False)
+    configs = config_list.get_scheduling_options()
 
     if len(configs) < 2:
         print("Warning: Not enough scheduling modes configured to compare scheduling strategies. Skipping scheduling plot.")
         return
+
+    assert configs[-1].name == "optimal", "The last config should always be the optimal one, as it is the baseline for the comparison."
 
     x_axis = np.arange(24, dtype=np.int_)
 
@@ -511,26 +513,27 @@ def plot_scheduling_comparison(encoders: EncoderList, path: Path, relative: bool
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
 
+    base_intensity = intensities.pop()
     if relative:
-        base_intensity = intensities[0]
         # TODO: figure out why making it a percentage changes the entire line? Seems odd?
-        intensities = [(intensity - base_intensity) / base_intensity * 100 for intensity in intensities[1:]]
+        intensities = [(intensity - base_intensity) / base_intensity * 100 for intensity in intensities]
         ax.set_ylabel("Emissions difference (%)")
-        # ax.yaxis.set_major_formatter(mticker.PercentFormatter())
     else:
-        ax.plot(x_axis, intensities[0], label=f"Baseline: {configs[0].name}", linewidth=1.5, linestyle="--", color="black")
-        intensities = intensities[1:]
+        ax.plot(x_axis, base_intensity, label=f"Baseline: {configs[-1].name}", linewidth=1.5, linestyle="--", color="black")
         ax.set_ylabel("Emissions increase (+ gCO2eq)")
         ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
     for i, intensity in enumerate(intensities):
-        ax.plot(x_axis, intensity, label=f"{configs[i+1].name}", linewidth=1.5)
+        ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
+        if np.any(intensity < 0):
+            print(f"Warning: Negative intensity values found for strategy {configs[i].name} in country {configs[i].country}: {intensity[intensity < 0]}.")
+            print(f"Indices of negative values: {np.where(intensity < 0)}")
 
     ax.set_xlabel("Hour of the day")
     if relative:
-        ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label=f"Baseline ({configs[0].name})")
+        ax.axhline(0, color="black", linewidth=1.5, linestyle="--", label=f"Baseline ({configs[-1].name})")
 
-    base_config = configs[0]
+    base_config = configs[-1]
 
     ax.set_title(f"Scheduling Strategy Emissions Difference on {base_config.date} in {base_config.country}")
     ax.grid(True, which='major', axis="both")
@@ -550,7 +553,9 @@ def plot_scheduling_comparison_box(encoders: EncoderList, path: Path, relative: 
     for country in countries:
         base_config = config_list.get_base_config()
         base_config.country = country
-        configs = config_list.get_scheduling_options(False, base_config=base_config)
+        configs = config_list.get_scheduling_options(base_config=base_config)
+
+        assert configs[-1].name == "optimal", "The last config should always be the optimal one, as it is the baseline for the comparison."
 
         if len(configs) < 2:
             print("Warning: Not enough scheduling modes configured to compare scheduling strategies. Skipping scheduling plot.")
@@ -592,16 +597,18 @@ def plot_scheduling_comparison_box(encoders: EncoderList, path: Path, relative: 
             x_axis = np.arange(24, dtype=np.int_)
             intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
 
-            base_intensity = intensities.pop(0)
+            base_intensity = intensities.pop()
             intensities = [intensity - base_intensity for intensity in intensities]
-            if relative:
-                intensities = [intensity / base_intensity * 100 for intensity in intensities]
 
             for i, intensity in enumerate(intensities):
                 # Ignore small (presumably floating point) errors, but warn if there are any significant negative values
-                if np.any(intensity < -0.0001):
-                    print(f"Warning: Negative intensity values found for day {day}, for strategy {configs[i+1].name} in country {configs[i+1].country}: {intensity[intensity < 0]}.")
+                # if np.any(intensity < -0.0001):
+                if np.any(intensity < 0):
+                    print(f"Warning: Negative intensity values found for day {day}, for strategy {configs[i].name} in country {configs[i].country}: {intensity[intensity < 0]}.")
                     print(f"Indices of negative values: {np.where(intensity < 0)}")
+
+            if relative:
+                intensities = [intensity / base_intensity * 100 for intensity in intensities]
 
             # TODO: method of reducing intensities to a single number, improve over just simply averaging if possible
             intensities = [np.mean(intensity) for intensity in intensities]

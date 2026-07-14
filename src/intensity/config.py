@@ -180,7 +180,10 @@ class IntensityConfig:
         offset_time: timedelta = (intensities[-1].timestamp - optimal_hour)
         offset_hour: int = int(offset_time.total_seconds() / 3600)  # Convert to hours
 
-        if date.day == 1 and hour == 0 and true_intensities:
+        if hour == 3 and self.date.day == 13 and true_intensities:
+            print(f"end date: {date}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
+
+        if hour == 11 and self.date.day == 9 and true_intensities:
             print(f"end date: {date}, optimal hour: {optimal_hour}, offset hour: {offset_hour}, lowest intensity: {lowest_intensity}")
 
         # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
@@ -223,7 +226,7 @@ class IntensityConfig:
 
         optimal_hour = mode(optimal_hours)  # Find the most common optimal hour across all bins
 
-        if hour == 0 and self.date.day == 1:
+        if hour == 3 and self.date.day == 13:
             print(f"Historical optimal hour for {self.date} at hour {hour}: {optimal_hour}")
 
         return [hour, optimal_hour, optimal_hour]  # For now, just return the same optimal hour for all temporal groups. This can be improved later based on more sophisticated logic.
@@ -359,10 +362,10 @@ class IntensityConfigList:
         self._hour_options: list[int] = [self._base_config.get_bar_temporal_times()[TemporalGroup.REAL_TIME]] + variants.get("hours", [])
         raw_modes = variants.get("scheduling_modes", [])
         if not raw_modes:
-            print("Warning: No scheduling modes defined in the configuration. Defaulting to ['optimal', 'on_demand', 'manual'].")
-            raw_modes = [SchedulingMode.OPTIMAL.value, SchedulingMode.ON_DEMAND.value, SchedulingMode.MANUAL.value]
-        if raw_modes[0] != SchedulingMode.OPTIMAL.value:
-            print(f"Warning: The first scheduling mode in the configuration is not 'optimal'. It is recommended to have 'optimal' as the first option. Got: {raw_modes[0]}")
+            print("Warning: No scheduling modes defined in the configuration. Defaulting to ['on_demand', 'manual', 'optimal'].")
+            raw_modes = [SchedulingMode.ON_DEMAND.value, SchedulingMode.MANUAL.value, SchedulingMode.OPTIMAL.value]
+        if raw_modes[-1] != SchedulingMode.OPTIMAL.value:
+            print(f"Warning: The last scheduling mode in the configuration is not 'optimal'. It is recommended to have 'optimal' as the last option. Got: {raw_modes[-1]}")
         self._scheduling_mode_options: list[str] = raw_modes
 
     def get_default_moment(self) -> IntensityMoment:
@@ -455,7 +458,7 @@ class IntensityConfigList:
         # Finally, return only the list of configurations
         return [config for config, _ in result]
 
-    def get_scheduling_options(self, include_default: bool = True, base_config: IntensityConfig | None = None) -> list[IntensityConfig]:
+    def get_scheduling_options(self, base_config: IntensityConfig | None = None) -> list[IntensityConfig]:
         """
         Get scheduling strategy variants to compare in analysis plots.
         """
@@ -464,8 +467,9 @@ class IntensityConfigList:
 
         seen_modes: set[SchedulingMode] = set()
         # mode_values = [self._base_config.scheduling_mode.value] + self._scheduling_mode_options
-        mode_values = ["optimal"] if not include_default else ["optimal", base_config.scheduling_mode.value]
-        mode_values += self._scheduling_mode_options
+        mode_values = self._scheduling_mode_options
+
+        assert mode_values[-1] == SchedulingMode.OPTIMAL.value, "The last scheduling mode in the configuration should be 'optimal' for proper comparison."
 
         configs: list[IntensityConfig] = []
         for raw_mode in mode_values:
