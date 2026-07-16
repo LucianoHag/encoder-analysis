@@ -1,6 +1,6 @@
 from datetime import date
 from math import ceil, sqrt
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 import numpy.typing as npt
@@ -8,9 +8,9 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EnergyOrigin
-from src.data.encoder_store import EmissionsList, EncoderConfig, EncoderStore, EncoderList
-from src.data.configuration import Configuration
-from src.intensity.config import IntensityConfig, IntensityConfigList
+from src.data.encoder_store import EmissionsList, EncoderConfig, EncoderStore, EncoderList, MeasurementList, Metric, EncoderEmissions
+from src.data.parameter_config import ParameterConfig
+from src.intensity.config import IntensityConfig, IntensityConfigList, IntensityMoment
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
 from src.intensity.fetch import get_countries
@@ -18,8 +18,8 @@ from src.intensity.fetch import get_countries
 
 # Wow such a good name, nicely done man!
 def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
-    base_config = IntensityConfigList().get_base_config()
-    emissions_list = EmissionsList(encoder_list, base_config)
+    intensity_config = IntensityConfigList().get_base_config()
+    emissions_list = EmissionsList(encoder_list, intensity_config)
 
     plot_hourly_emissions(emissions_list, store_dir)
     plot_hourly_emissions_countries(emissions_list, store_dir)
@@ -29,6 +29,11 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     plot_scheduling_comparison(emissions_list, store_dir)
     plot_scheduling_comparison(emissions_list, store_dir, True)
     plot_scheduling_comparison_box(emissions_list, store_dir, True)
+
+    raw_config: list[dict[str, Any]] = TomlConfig.toml_config.get("measurements", [])
+    param_config = encoder_list[0].config  # TODO: fix hacky way to get the (global) param_config
+    measurement_list = MeasurementList(raw_config, param_config, view_count=intensity_config)
+    plot_vmaf_emissions(measurement_list, store_dir)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
                  path: Path,
@@ -252,7 +257,7 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
     # Save the figure to the file system
     fig.savefig(f"{path}/emissions_plot.png")
 
-def plot_inverted(config: Configuration, path: Path) -> None:
+def plot_inverted(config: ParameterConfig, path: Path) -> None:
     """
     This function plots an inverted graph compared to the "normal"
     graph that plots total energy usage against the number of views,
@@ -639,6 +644,53 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
 
     fig.savefig(f"{path}/scheduling_comparison_box.png")
 
+def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: IntensityMoment | None = None) -> None:
+    # TODO: angle #3: plot the additional emissions associated with an increase in the VMAF score
+
+    x_axis = np.arange(60, 100, 1, dtype=np.int_)
+
+    mother_list = []
+
+    true_moment: IntensityMoment = moment if moment is not None else IntensityConfigList().get_default_moment()
+    intensities = EncoderEmissions.calculate_intensities(true_moment)
+
+    for measurement in measurements:
+        # For every measurement, get the emissions associated with the VMAF score being >x for every x in x_axis
+        meas_emissions = []
+        for val in x_axis:
+            func: Callable[[float], bool] = lambda x: (x >= float(val))
+
+            # TODO: this currently assumes lowest VMAF means lowest emissions, doesn't have to be the case!
+            emission_store = measurement.get_emissions(Metric.VMAF, False, func)
+            if emission_store is None:
+                meas_emissions.append(np.nan)
+                continue
+            emissions = sum(emission_store.get_emissions(intensities))
+            meas_emissions.append(emissions)
+
+        mother_list.append(meas_emissions)
+
+
+    # Now plot the calculated data!
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    for i, meas_emissions in enumerate(mother_list):
+        ax.plot(x_axis, meas_emissions, label=f"{measurements[i].base_name}", linewidth=1.5)
+
+    base_date = true_moment.date
+    date_str = base_date.strftime("%d %B %Y, %H:00")
+
+    ax.set_xlabel("VMAF score")
+    ax.set_ylabel("Associated emissions")
+
+    ax.legend(loc="upper left")
+    ax.set_title(f"The impact of VMAF score on emissions, at {date_str}")
+    ax.grid(True, which='major', axis="y")
+
+    fig.savefig(f"{path}/VMAF_emissions.png")
+
+
     # TODO: use in the scheduling comparison box plot with the function below
     # def _reduce_func(config: IntensityConfig) -> float:
     #     x_axis = np.arange(24, dtype=np.int_)
@@ -690,5 +742,4 @@ def plot_over_month(base_date: date, configs: list[IntensityConfig], config_func
     print() # Move to the next line, to continue after the iteration counter
 
     return mother_list
-
 

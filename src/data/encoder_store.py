@@ -1,8 +1,10 @@
+from enum import Enum
 import numpy as np
+from typing import Callable
 
 from src.intensity.config import IntensityConfig, IntensityMoment
 from .enums import NetworkType, EnergyOrigin
-import src.data.configuration as cfg
+import src.data.parameter_config as cfg
 from src.intensity.multiplicaton import create_energy_intensity
 from src.intensity.config import TemporalGroup
 
@@ -16,7 +18,7 @@ class EncoderConfig:
 
 class EncoderStore:
 
-    def __init__(self, enc_config: EncoderConfig, config: cfg.Configuration) -> None:
+    def __init__(self, enc_config: EncoderConfig, config: cfg.ParameterConfig) -> None:
         # Indicate for which encoder type we're currently storing data
         self.enc_cfg = enc_config
         # Just to keep a pointer to the configuration, in a short variable name
@@ -104,9 +106,14 @@ class EncoderStore:
     def name(self):
         return self.enc_cfg.name
 
-class EncoderList:
+    @property
+    def config(self):
+        return self.c
 
-    def __init__(self, cfgs: list[EncoderConfig], config: cfg.Configuration) -> None:
+class EncoderList:
+    # TODO: maybe extract the ..List classes into an abstract base class, with each a unique constructor? Then I don't need to copy over all the dunder methods
+
+    def __init__(self, cfgs: list[EncoderConfig], config: cfg.ParameterConfig) -> None:
         self.encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
 
     def __getitem__(self, key: int | str) -> EncoderStore:
@@ -189,7 +196,8 @@ class EncoderEmissions:
 
         return sum(emissions)
 
-    def calculate_intensities(self, moment: IntensityMoment) -> dict[TemporalGroup, float]:
+    @classmethod
+    def calculate_intensities(cls, moment: IntensityMoment) -> dict[TemporalGroup, float]:
         intensities = {
             TemporalGroup.REAL_TIME: create_energy_intensity(TemporalGroup.REAL_TIME, moment),
             TemporalGroup.PRE_PROCESSED: create_energy_intensity(TemporalGroup.PRE_PROCESSED, moment),
@@ -227,3 +235,99 @@ class EmissionsList:
 
     def __len__(self):
         return len(self.encoders)
+
+
+class Metric(Enum):
+    ENERGY = 1
+    EMISSIONS = 2
+    VMAF = 3
+    BIT_RATE = 4
+
+class EncoderMeasurement:
+
+    def __init__(self, information: dict, config: cfg.ParameterConfig, view_count: int | IntensityConfig | None = None) -> None:
+        self.base_name = information.get("base_name", "")
+
+        names = information.get("names", [])
+        bit_rates = information.get("bit_rates", [])
+
+        power_encs = information.get("power_encs", [])
+        power_decs = information.get("power_decs", [])
+
+        # Store the configs for easy data retrieval, and the stores for easy energy/emissions calculations
+        self.configs = [EncoderConfig(f"{self.base_name}_{name}", bit_rate, p_dec, p_enc) for name, bit_rate, p_dec, p_enc in zip(names, bit_rates, power_decs, power_encs)]
+        self.stores = [EncoderStore(cfg, config) for cfg in self.configs]
+
+        if view_count is not None:
+            self.emissions = [EncoderEmissions(store, view_count) for store in self.stores]
+
+        self.vmafs = information.get("vmafs", [])
+
+
+        length = len(self.stores)
+        if not all(len(lst) == length for lst in [self.configs, self.vmafs]):
+            raise ValueError("All lists in the encoder measurement must have the same length.")
+
+    def get_encoder(self, metric: Metric, get_best: bool = True, filter: Callable[[int | float], bool] | None = None) -> EncoderStore | None:
+        metric_lst = enumerate(self.get_metric(metric))
+
+        filtered_list = list(metric_lst) if filter is None else [val for val in metric_lst if filter(val[1])]
+
+        if len(filtered_list) == 0:
+            return None
+
+        func = max if get_best else min
+        index, value = func(filtered_list, key=lambda x: x[1])
+
+        return self.stores[index]
+
+    def get_emissions(self, metric: Metric, get_best: bool = True, filter: Callable[[int | float], bool] | None = None) -> EncoderEmissions | None:
+        metric_lst = enumerate(self.get_metric(metric))
+
+        filtered_list = list(metric_lst) if filter is None else [val for val in metric_lst if filter(val[1])]
+
+        if len(filtered_list) == 0:
+            return None
+
+        func = max if get_best else min
+        index, value = func(filtered_list, key=lambda x: x[1])
+
+        return self.emissions[index]
+
+    def get_metric(self, metric: Metric) -> list[float]:
+        if metric == Metric.ENERGY:
+            raise NotImplementedError("Energy metric is not implemented yet.")
+        elif metric == Metric.EMISSIONS:
+            raise NotImplementedError("Emissions metric is not implemented yet.")
+        elif metric == Metric.VMAF:
+            return self.vmafs
+        elif metric == Metric.BIT_RATE:
+            return [config.bit_rate for config in self.configs]
+        else:
+            raise ValueError(f"Unknown metric: {metric}")
+
+class MeasurementList:
+
+    def __init__(self, measurements: list[dict], config: cfg.ParameterConfig, view_count: int | IntensityConfig | None = None) -> None:
+        self.measurements = list(map(lambda m: EncoderMeasurement(m, config, view_count), measurements))
+
+    def __getitem__(self, key: int | str) -> EncoderMeasurement:
+        # Simple integer indexing
+        if isinstance(key, int):
+            return self.measurements[key]
+        # Indexing by name is also possible
+        elif isinstance(key, str):
+            item = [x for x in self.measurements if x.base_name == key]
+            return item[0]
+        raise ValueError
+
+    # Would've been nice to have had in __getitem__(), but dealing
+    # with two separate return types is annoying so yeah, separate function it is lol
+    def get_slice(self, slice: slice) -> list[EncoderMeasurement]:
+        return self.measurements[slice]
+
+    def __iter__(self):
+        return iter(self.measurements)
+
+    def __len__(self):
+        return len(self.measurements)

@@ -13,7 +13,7 @@ from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
 from .parsing.toml_config import TomlConfig
 from .parsing.static_intensity import StaticIntensityConfig
-from .data.configuration import Configuration
+from .data.parameter_config import ParameterConfig
 from datetime import datetime, timedelta
 
 DEFAULT_NUM_DATAPOINTS = 32
@@ -68,7 +68,7 @@ def main() -> None:
 
 
 def plot_energy_usages(raw_config: dict[str, Any], args: argparse.Namespace) -> tuple[npt.NDArray[np.float64], EncoderList]:
-    config = Configuration(raw_config)
+    config = ParameterConfig(raw_config)
     x_axis = np.logspace(raw_config["meta"]["views"]["min_e"], raw_config["meta"]["views"]["max_e"], num=args.datapoints)
     use_fixed = raw_config["meta"]["fixed_encoders"]
     encoder_list = config.encoders if not use_fixed else config.fixed_encoders

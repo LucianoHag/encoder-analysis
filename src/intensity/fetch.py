@@ -9,11 +9,6 @@ import requests
 
 BASE_API_URL = "https://grid.deknijf.com/v1/"
 
-class IntensityMoment:
-    def __init__(self, timestamp: datetime, country: str):
-        self.timestamp = timestamp
-        self.country = country
-
 @dataclass(frozen=True, slots=True)
 class IntensityDataPoint:
     timestamp: datetime
