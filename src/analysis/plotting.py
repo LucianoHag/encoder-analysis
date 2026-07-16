@@ -647,7 +647,8 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
 def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: IntensityMoment | None = None) -> None:
     # TODO: angle #3: plot the additional emissions associated with an increase in the VMAF score
 
-    x_axis = np.arange(60, 100, 1, dtype=np.int_)
+    # x_axis = np.arange(60, 100, 1, dtype=np.int_)
+    x_axis = np.arange(80, 100, 1, dtype=np.int_)
 
     mother_list = []
 
@@ -679,10 +680,12 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
         ax.plot(x_axis, meas_emissions, label=f"{measurements[i].base_name}", linewidth=1.5)
 
     base_date = true_moment.date
-    date_str = base_date.strftime("%d %B %Y, %H:00")
+    date_str = base_date.strftime("%d %B %Y")
+    date_str = f"{date_str}, {true_moment.hours[0]:02d}:00"
 
     ax.set_xlabel("VMAF score")
     ax.set_ylabel("Associated emissions")
+    ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
     ax.legend(loc="upper left")
     ax.set_title(f"The impact of VMAF score on emissions, at {date_str}")
