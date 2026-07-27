@@ -53,20 +53,40 @@ class IntensityCache:
 
         return data
 
-    def _get_range(self, country: str, start: datetime, end: datetime) -> IntensityResponse:
+    def _next_month(self, year: int, month: int, count_up: bool) -> datetime:
+        if count_up:
+            if month == 12:
+                return datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+            else:
+                return datetime(year, month + 1, 1, tzinfo=timezone.utc)
+        else:
+            if month == 1:
+                return datetime(year - 1, 12, 1, tzinfo=timezone.utc)
+            else:
+                return datetime(year, month - 1, 1, tzinfo=timezone.utc)
+
+
+    def _get_range(self, country: str, from_date: datetime, until_date: datetime) -> IntensityResponse:
         """
         Gets the given range out of cache if present, otherwise fetches it and appends it to the cache, and returns the range.
         """
         if country not in self.cache:
             raise ValueError(f"Country '{country}' is not supported.")
 
-        data = self._get_month(country, start.year, start.month)
-        start_mut = datetime(start.year, start.month + 1, 1, tzinfo=timezone.utc) if start.month < 12 else datetime(start.year + 1, 1, 1, tzinfo=timezone.utc)
-        while start_mut <= end:
-            data += self._get_month(country, start_mut.year, start_mut.month)
-            start_mut = datetime(start_mut.year, start_mut.month + 1, 1, tzinfo=timezone.utc) if start_mut.month < 12 else datetime(start_mut.year + 1, 1, 1, tzinfo=timezone.utc)
+        count_up = True if until_date >= from_date else False
 
-        response = data.get_slice(start, end)
+        data = self._get_month(country, from_date.year, from_date.month)
+        start_mut = self._next_month(from_date.year, from_date.month, count_up)
+
+        while True:
+            data += self._get_month(country, start_mut.year, start_mut.month)
+            start_mut = self._next_month(start_mut.year, start_mut.month, count_up)
+            if count_up and start_mut > until_date:
+                break
+            if not count_up and start_mut < until_date:
+                break
+
+        response = data.get_slice(from_date, until_date)
         assert response is not None, "Data should have been fetched for the given range, data should not be None"
 
         return response
@@ -76,14 +96,12 @@ class IntensityCache:
         end = start + timedelta(days=1)
         return self.get_intensity_range(country, start, end)
 
-    def get_intensity_range(self, country: str, start: datetime, end: datetime) -> IntensityResponse:
+    def get_intensity_range(self, country: str, from_date: datetime, until_date: datetime) -> IntensityResponse:
         if country not in self.cache:
             raise ValueError(f"Country '{country}' is not supported.")
-        if end > datetime.now(timezone.utc):
+        if from_date > datetime.now(timezone.utc) or until_date > datetime.now(timezone.utc):
             raise ValueError("Cannot fetch intensity data for future dates.")
-        if end <= start:
-            raise ValueError("End date must be later than start date.")
-        return self._get_range(country, start, end)
+        return self._get_range(country, from_date, until_date)
 
 cache = IntensityCache()
 
@@ -94,5 +112,11 @@ def get_latest_intensity(country: str) -> IntensityResponse:
 def get_daily_intensity(country: str, day: date) -> IntensityResponse:
     return cache.get_daily_intensity(country, day)
 
-def get_intensity(country: str, start: datetime, end: datetime) -> IntensityResponse:
-    return cache.get_intensity_range(country, start, end)
+def get_intensity(country: str, from_date: datetime, until_date: datetime) -> IntensityResponse:
+    """
+    Fetches the intensity data for a given country and time range, via the cache.
+    Returns the data as an interval of [from_date, until_date)
+    From date and until date don't need to logically follow each other, if the from date is later
+    than the until date, the data will simply be reversed.
+    """
+    return cache.get_intensity_range(country, from_date, until_date)

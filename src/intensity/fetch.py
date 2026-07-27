@@ -29,19 +29,33 @@ class IntensityDataPoint:
 class IntensityResponse:
     country: str
     bidding_zone: str
-    start: datetime
-    end: datetime
+    from_date: datetime
+    until_date: datetime
     granularity: str
     unit: str
     method: str
     data: list[IntensityDataPoint]
     metadata: dict[str, Any]
 
+    @property
+    def time_increasing(self) -> bool:
+        return self.from_date < self.until_date
+
+    def __post_init__(self):
+        assert self.from_date == self.data[0].timestamp, "Start timestamp must be equal to the first data point's timestamp"
+        assert self.until_date != self.data[-1].timestamp, "End timestamp must be equal to the last data point's timestamp"
+
+
     def __getitem__(self, hour: int) -> IntensityDataPoint:
         """
         Allow hourly indexing of the data!
         """
-        return self.data[hour]
+        if hour < 0 or hour >= len(self.data):
+            raise IndexError("Hour index out of range")
+        if self.time_increasing:
+            return self.data[hour]
+        else:
+            return self.data[-(hour + 1)]
 
     def __len__(self) -> int:
         return len(self.data)
@@ -61,15 +75,22 @@ class IntensityResponse:
             raise ValueError("Cannot add IntensityResponses with different granularities")
         if self.unit != other.unit:
             raise ValueError("Cannot add IntensityResponses with different units")
+        if self.time_increasing != other.time_increasing:
+            raise ValueError("Cannot add IntensityResponses with different time directions")
+
+        reverse = not self.time_increasing
 
         combined_data = self.data + other.data
-        combined_data.sort(key=lambda x: x.timestamp)
+        combined_data.sort(key=lambda x: x.timestamp, reverse=reverse)
+
+        from_date = min(self.from_date, other.from_date) if not reverse else max(self.from_date, other.from_date)
+        until_date = max(self.until_date, other.until_date) if not reverse else min(self.until_date, other.until_date)
 
         return IntensityResponse(
             country=self.country,
             bidding_zone=self.bidding_zone,
-            start=min(self.start, other.start),
-            end=max(self.end, other.end),
+            from_date=from_date,
+            until_date=until_date,
             granularity=self.granularity,
             unit=self.unit,
             method=self.method,
@@ -80,21 +101,36 @@ class IntensityResponse:
     def __iadd__(self, other: IntensityResponse) -> IntensityResponse:
         return self.__add__(other)
 
-    def get_slice(self, start: datetime, end: datetime | None = None) -> IntensityResponse | None:
+    def get_slice(self, from_date: datetime, until_date: datetime | None = None) -> IntensityResponse | None:
         """
         Returns a new IntensityResponse object containing only the data points within the specified time range.
-
+        The data will fall into a half-open interval [from_date, until_date), meaning that from_date is included, but until_date is excluded.
+        If until_date is None, it will default to the IntensityResponse's until_date.
         """
-        if end is None:
-            end = self.end
-        sliced_data = [point for point in self.data if start <= point.timestamp <= end]
-        if not sliced_data:
+        if until_date is None:
+            until_date = self.until_date
+
+        sliced_data = None
+        if from_date <= until_date:
+            # We want an increasing time range, so we slice the data accordingly
+            if self.time_increasing:
+                sliced_data = [point for point in self.data if from_date <= point.timestamp < until_date]
+            else:
+                sliced_data = [point for point in reversed(self.data) if from_date <= point.timestamp < until_date]
+        else:
+            # We want a decreasing time range, so we slice the data accordingly
+            if self.time_increasing:
+                sliced_data = [point for point in reversed(self.data) if from_date >= point.timestamp > until_date]
+            else:
+                sliced_data = [point for point in self.data if from_date >= point.timestamp > until_date]
+
+        if sliced_data is None or len(sliced_data) == 0:
             return None
         return IntensityResponse(
             country=self.country,
             bidding_zone=self.bidding_zone,
-            start=start,
-            end=end,
+            from_date=from_date,
+            until_date=until_date,
             granularity=self.granularity,
             unit=self.unit,
             method=self.method,
@@ -250,8 +286,8 @@ def _parse_intensity_response(raw_response: dict[str, Any]) -> IntensityResponse
     return IntensityResponse(
         country=str(raw_response["country"]),
         bidding_zone=str(raw_response["bidding_zone"]),
-        start=start_date,
-        end=end_date,
+        from_date=start_date,
+        until_date=end_date,
         granularity=str(raw_response.get("granularity", "hourly")),
         unit=str(raw_response.get("unit", "gCO2eq/kWh")),
         method=str(raw_response.get("method", "location-based")),

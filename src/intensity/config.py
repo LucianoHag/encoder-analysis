@@ -142,7 +142,7 @@ class IntensityConfig:
         match self.scheduling_mode:
             case SchedulingMode.OPTIMAL: return self._resolve_optimal_times(hour, self.date)
             case SchedulingMode.ON_DEMAND: return self._resolve_on_demand_times(hour)
-            case SchedulingMode.MANUAL: return self._resolve_maual_times(hour)
+            case SchedulingMode.MANUAL: return self._resolve_manual_times(hour)
             case SchedulingMode.HISTORICAL: return self._resolve_historical_times(hour)
             case SchedulingMode.FORECAST: return self._resolve_forecast_times(hour)
             case _: raise ValueError(f"Unknown scheduling mode: {self.scheduling_mode}")
@@ -150,7 +150,7 @@ class IntensityConfig:
     def _resolve_on_demand_times(self, hour: int) -> list[int]:
         return [hour, hour, hour]
 
-    def _resolve_maual_times(self, hour: int) -> list[int]:
+    def _resolve_manual_times(self, hour: int) -> list[int]:
         return [hour, self.temporal_manual[TemporalGroup.PRE_PROCESSED], self.temporal_manual[TemporalGroup.DISTRIBUTION]]
 
     def _resolve_optimal_times(self, hour: int, date: date, intensities: list[IntensityDataPoint] | None = None) -> list[int]:
@@ -162,22 +162,22 @@ class IntensityConfig:
         # 2. Find the lowest intensity hour in the range of [hour-48, hour] (or whatever range is reasonable)
         # 3. Return the optimal hours for these temporal groups.
 
-        true_intensities: bool = False
         if intensities is None:
-            true_intensities = True
-            end_date = datetime(date.year, date.month, date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
-            start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # 48 hours before the stored date
-            intensities = get_intensity(self.country, start_date, end_date).data  # Fetch the intensity data for the given country and date range
+            from_date = datetime(date.year, date.month, date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
+            until_date = from_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # 48 hours before the stored date
+            intensities = get_intensity(self.country, from_date=from_date, until_date=until_date).data  # Fetch the intensity data for the given country and date range
+        else:
+            assert intensities[0].timestamp > intensities[-1].timestamp, "timestamps of intensities should be decreasing!"
 
-        lowest_intensity = intensities[-1].intensity
-        optimal_hour = intensities[-1].timestamp  # Default to the 'current' hour if no lower intensity is found
-        iteration = reversed(intensities[:-1])
+        lowest_intensity = intensities[0].intensity
+        optimal_hour = intensities[0].timestamp  # Default to the 'current' hour if no lower intensity is found
+        iteration = intensities[1:]  # Start from the second element, as the first is already considered
         for intensity in iteration:
             if intensity.intensity < lowest_intensity:
                 lowest_intensity = intensity.intensity
                 optimal_hour = intensity.timestamp
 
-        offset_time: timedelta = (intensities[-1].timestamp - optimal_hour)
+        offset_time: timedelta = (intensities[0].timestamp - optimal_hour)
         offset_hour: int = int(offset_time.total_seconds() / 3600)  # Convert to hours
 
         # Return the optimal hours for the temporal groups, with the real-time hour being the provided hour
@@ -189,24 +189,25 @@ class IntensityConfig:
         # General idea: Fetch historical data for HISTORICAL_SEARCH_WEEKS and find the most optimal hour using a mode function
         # Search through the historical data day by day, as that is also how the scheduling is done
 
-        end_date = datetime(self.date.year, self.date.month, self.date.day, 0, tzinfo=timezone.utc)
-        start_date = end_date - timedelta(weeks=HISTORICAL_SEARCH_WEEKS)
-        intensities = get_intensity(self.country, start_date, end_date)
+        until_date = datetime(self.date.year, self.date.month, self.date.day, 0, tzinfo=timezone.utc)
+        from_date = until_date - timedelta(weeks=HISTORICAL_SEARCH_WEEKS)
+        intensities = get_intensity(self.country, from_date=from_date, until_date=until_date)
 
         # Traverse through the historical data day by day, and find the most optimal hour using a mode function
         optimal_hours = []
         day_diff = timedelta(days=1)
-        range_start_date = end_date - day_diff
-        for i in range(0, HISTORICAL_SEARCH_WEEKS * 7):
+
+        range_from_date = until_date - day_diff
+        for _ in range(0, HISTORICAL_SEARCH_WEEKS * 7):
             # Get slice to search
-            bin = intensities.get_slice(range_start_date, end_date)
+            bin = intensities.get_slice(range_from_date, until_date)
 
             # Update dates for next iteration
-            end_date = range_start_date
-            range_start_date = range_start_date - day_diff
+            until_date = range_from_date
+            range_from_date = range_from_date - day_diff
 
-            # Continue if the slice is None
-            if not bin:
+            # Continue if the slice is None or doesn't contain 24 hours of data exactly
+            if not bin or len(bin) != 24:
                 continue
 
             # Find optimal hour and append it to the list
@@ -236,9 +237,9 @@ class IntensityConfig:
 
         # 1: Create forecasted carbon intensity data from the actual data, and given nMAE
         # 1.1 Fetch the true data for the real-time date/hour, and the day before it
-        end_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
-        start_date = end_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # Since we're using the optimal search function
-        intensity_response = get_intensity(self.country, start_date, end_date)
+        from_date = datetime(self.date.year, self.date.month, self.date.day, hour, tzinfo=timezone.utc)  # The stored date at the provided hour
+        until_date = from_date - timedelta(hours=OPTIMAL_SEARCH_HOURS)  # Since we're using the optimal search function
+        intensity_response = get_intensity(self.country, from_date=from_date, until_date=until_date)
         true_intensities: list[IntensityDataPoint] = intensity_response.data  # Fetch the intensity data for the given country and date range
         intensities = np.array([intensity.intensity for intensity in true_intensities])  # Convert to numpy array for easier manipulation
 

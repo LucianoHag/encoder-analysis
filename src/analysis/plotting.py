@@ -533,6 +533,8 @@ def plot_scheduling_comparison(encoders: EmissionsList, path: Path, relative: bo
 
     for i, intensity in enumerate(intensities):
         ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
+        if not relative:
+            intensity = intensity - base_intensity
         if np.any(intensity < 0):
             print(f"Warning: Negative intensity values found for strategy {configs[i].name} in country {configs[i].country}: {intensity[intensity < 0]}.")
             print(f"Indices of negative values: {np.where(intensity < 0)}")
@@ -570,7 +572,7 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
             return
 
         if strategy_names is None:
-            strategy_names = [config.name for config in configs[1:]]  # We need this later, easy to calculate here already
+            strategy_names = [config.name for config in configs[:-1]]  # We need this later, easy to calculate here already
 
         mother_list = []
 
@@ -603,12 +605,12 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
                 config.date = config.date.replace(day=day)
 
             x_axis = np.arange(24, dtype=np.int_)
-            intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
+            intensity_diffs = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
 
-            base_intensity = intensities.pop()
-            intensities = [intensity - base_intensity for intensity in intensities]
+            base_intensity = intensity_diffs.pop()
+            intensity_diffs = [intensity - base_intensity for intensity in intensity_diffs]
 
-            for i, intensity in enumerate(intensities):
+            for i, intensity in enumerate(intensity_diffs):
                 # Ignore small (presumably floating point) errors, but warn if there are any significant negative values
                 # if np.any(intensity < -0.0001):
                 if np.any(intensity < 0):
@@ -616,12 +618,13 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
                     print(f"Indices of negative values: {np.where(intensity < 0)}")
 
             if relative:
-                intensities = [intensity / base_intensity * 100 for intensity in intensities]
+                intensity_diffs = [intensity / base_intensity * 100 for intensity in intensity_diffs]
 
             # TODO: method of reducing intensities to a single number, improve over just simply averaging if possible
-            intensities = [np.mean(intensity) for intensity in intensities]
+            intensity_diffs = [np.mean(intensity) for intensity in intensity_diffs]
+            # intensity_diffs = [np.min(intensity) for intensity in intensity_diffs]
 
-            mother_list.append(intensities)
+            mother_list.append(intensity_diffs)
 
             iter_nr += 1
             iter_percentage = int(iter_nr/iteration_total * 100)
@@ -641,6 +644,11 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
         ax.set_xlabel("Strategy")
         ax.set_ylabel("Emissions difference (%)")
         ax.grid(True, which='major', axis="y")
+
+    base_date = config_list.get_base_value('date')
+    date_str = base_date.strftime("%B %Y")
+
+    fig.suptitle(f"Impact of scheduling strategies on emissions, in {date_str}")
 
     fig.savefig(f"{path}/scheduling_comparison_box.png")
 
