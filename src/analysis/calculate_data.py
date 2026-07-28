@@ -3,7 +3,8 @@ from datetime import date
 import numpy as np
 import numpy.typing as npt
 
-from src.data.encoder_store import EncoderEmissions, EncoderList, EncoderStore
+from src.data.encoder_lists import EncoderList
+from src.data.encoder_store import EncoderEmissions
 from src.intensity.config import IntensityConfig, IntensityMoment
 
 

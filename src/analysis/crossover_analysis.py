@@ -1,6 +1,7 @@
 import numpy as np
 
-from src.data.encoder_store import EncoderList, EncoderStore
+from src.data.encoder_lists import EncoderList
+from src.data.encoder_store import EncoderStore
 from src.parsing.toml_config import TomlConfig
 
 def full_crossover_analysis(encoders: EncoderList) -> list[tuple[int, str]]:

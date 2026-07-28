@@ -6,7 +6,7 @@ import numpy.typing as npt
 import argparse
 from pathlib import Path
 
-from src.data.encoder_store import EncoderList
+from src.data.encoder_lists import EncoderList
 from src.intensity.config import IntensityConfigList
 from src.demand.demand_curve import DemandCurve
 from .analysis.plotting import plot_emissions, plot_new_plots, plot_results, plot_time, bar_chart_results, plot_inverted

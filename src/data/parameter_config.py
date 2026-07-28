@@ -1,11 +1,17 @@
 import numpy as np
-from typing import Any
+from typing import Any, Self
 from .enums import NetworkType
 import src.data.encoder_store as es
+import src.data.encoder_lists as el
 
-# TODO: Consider making this instance globally available to avoid passing it around
-# alike what you've done for the TomlConfig
 class ParameterConfig:
+
+    __instance: Self | None = None
+
+    def __new__(cls, *args: Any, **kwargs: Any) -> Self:
+        if cls.__instance is None:
+            cls.__instance = super().__new__(cls)
+        return cls.__instance
 
     def __init__(self, config: dict[str, Any]):
         """
@@ -83,8 +89,13 @@ class ParameterConfig:
         # Store the dynamically configurable encoders
         encoders = config["encoders"]
         encoder_cfgs: list[es.EncoderConfig] = list(map(lambda x: es.EncoderConfig(x["name"], x["bit_rate"], x["power_dec"], x["power_enc"]), encoders))
-        self.encoders = es.EncoderList(encoder_cfgs, self)
+        self.encoders = el.EncoderList(encoder_cfgs, self)
 
         # Store the fixed encoders used in the original analysis
         fixed_encoder_cfgs = [es.EncoderConfig("LOW_ENERGY", 80, 0.719, 0.2), es.EncoderConfig("HIGH_ENERGY", 32, 24.42, 90_000)]
-        self.fixed_encoders = es.EncoderList(fixed_encoder_cfgs, self)
+        self.fixed_encoders = el.EncoderList(fixed_encoder_cfgs, self)
+
+    @classmethod
+    def get_instance(cls) -> Self:
+        assert cls.__instance is not None, "ParameterConfig instance has not been initialized yet"
+        return cls.__instance

@@ -8,7 +8,8 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EnergyOrigin
-from src.data.encoder_store import EmissionsList, EncoderConfig, EncoderStore, EncoderList, MeasurementList, Metric, EncoderEmissions
+from src.data.encoder_lists import EncoderList, EmissionsList, MeasurementList
+from src.data.encoder_store import EncoderConfig, EncoderStore, Metric, EncoderEmissions
 from src.data.parameter_config import ParameterConfig
 from src.intensity.config import IntensityConfig, IntensityConfigList, IntensityMoment, TemporalGroup
 from src.parsing.toml_config import TomlConfig
@@ -31,7 +32,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     plot_scheduling_comparison_box(emissions_list, store_dir, True)
 
     raw_config: list[dict[str, Any]] = TomlConfig.toml_config.get("measurements", [])
-    param_config = encoder_list[0].config  # TODO: fix hacky way to get the (global) param_config
+    param_config = ParameterConfig.get_instance()
     measurement_list = MeasurementList(raw_config, param_config, view_config=intensity_config)
     plot_vmaf_emissions(measurement_list, store_dir)
 
@@ -523,7 +524,6 @@ def plot_scheduling_comparison(encoders: EmissionsList, path: Path, relative: bo
 
     base_intensity = intensities.pop()
     if relative:
-        # TODO: figure out why making it a percentage changes the entire line? Seems odd?
         intensities = [(intensity - base_intensity) / base_intensity * 100 for intensity in intensities]
         ax.set_ylabel("Emissions difference (%)")
     else:
@@ -653,8 +653,8 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
     fig.savefig(f"{path}/scheduling_comparison_box.png")
 
 def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: IntensityMoment | None = None) -> None:
-    # TODO: figure out where you want the VMAF score to begin
-    # x_axis = np.arange(60, 100, 1, dtype=np.int_)
+    # Start VMAF score at 80, which is the lowest you can go with good quality according to this source:
+    # https://www.forasoft.com/learn/video-quality/articles-vqm/vmaf-explained
     x_axis = np.arange(80, 100, 1, dtype=np.int_)
 
     mother_list = []
@@ -670,7 +670,7 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
             func: Callable[[float], bool] = lambda x: (x >= float(val))
 
             # TODO: this currently assumes lowest VMAF means lowest emissions, doesn't have to be the case!
-            emission_store = measurement.get_emissions(Metric.VMAF, False, func)
+            emission_store = measurement.get_emission_store(Metric.VMAF, False, func)
             if emission_store is None:
                 meas_emissions.append(np.nan)
                 continue
@@ -700,57 +700,3 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/VMAF_emissions.png")
-
-
-    # TODO: use in the scheduling comparison box plot with the function below
-    # def _reduce_func(config: IntensityConfig) -> float:
-    #     x_axis = np.arange(24, dtype=np.int_)
-    #     intensities = calculate_emission_data_diurnal(x_axis, config, encoders[0], False)
-    #     if relative:
-    #         base_intensity = calculate_emission_data_diurnal(x_axis, config_list.get_base_config(), encoders[0], False)
-    #         intensities = (intensities - base_intensity) / base_intensity * 100
-    #     else:
-    #         base_intensity = calculate_emission_data_diurnal(x_axis, config_list.get_base_config(), encoders[0], False)
-    #         intensities = intensities - base_intensity
-    #     return float(np.mean(intensities))  # TODO: consider other ways to reduce a 24-hour intensity profile to a single number, such as median or weighted average
-
-# TODO: needs some more work to be viable for the scheduling (which is dependent on the base value in the list, difficult to extract a common function then)
-def plot_over_month(base_date: date, configs: list[IntensityConfig], config_func: Callable[[IntensityConfig], float]) -> list[list[float]]:
-    """
-    Helper function to create box-plots over a month.
-    """
-
-    mother_list = []
-
-    iteration_total = 31
-    iter_nr = 0
-    iter_percentage = 0
-
-    for day in range(1, 32):
-        # Test if we can set the date to this day, if not, we skip it. This is because some months don't have 31 days.
-        try:
-            base_date = base_date.replace(day=day)
-        except ValueError:
-            # This day doesn't exist for this month, so we skip it (and all days still remaining ofc)
-            print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
-            break
-
-        if base_date >= date.today():
-            # This day is in the future, so we skip it (and all days still remaining ofc)
-            print(f"[{"#"*iter_percentage}{"-"*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
-            break
-
-        for config in configs:
-            config.date = config.date.replace(day=day)
-
-        values = [config_func(config) for config in configs]
-
-        mother_list.append(values)
-
-        iter_nr += 1
-        iter_percentage = int(iter_nr/iteration_total * 100)
-        print(f"[{"#"*iter_percentage}{"."*(100-iter_percentage)}] {iter_nr}/{iteration_total}", flush=True, end="\r")
-    print() # Move to the next line, to continue after the iteration counter
-
-    return mother_list
-

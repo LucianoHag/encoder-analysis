@@ -111,38 +111,9 @@ class EncoderStore:
     def config(self):
         return self.c
 
-class EncoderList:
-    # TODO: maybe extract the ..List classes into an abstract base class, with each a unique constructor? Then I don't need to copy over all the dunder methods
-
-    def __init__(self, cfgs: list[EncoderConfig], config: cfg.ParameterConfig) -> None:
-        self.encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
-
-    def __getitem__(self, key: int | str) -> EncoderStore:
-        # Simple integer indexing
-        if isinstance(key, int):
-            return self.encoders[key]
-        # Indexing by name is also possible
-        elif isinstance(key, str):
-            item = [x for x in self.encoders if x.name == key]
-            return item[0]
-        raise ValueError
-
-    # Would've been nice to have had in __getitem__(), but dealing
-    # with two separate return types is annoying so yeah, separate function it is lol
-    def get_slice(self, slice: slice) -> list[EncoderStore]:
-        return self.encoders[slice]
-
-    def __iter__(self):
-        return iter(self.encoders)
-
-    def __len__(self):
-        return len(self.encoders)
-
 class EncoderEmissions:
 
     def __init__(self, store: EncoderStore, view_config: int | IntensityConfig) -> None:
-        # TODO: determine how to initialize this class, it kind of makes sense to have a instantiated EncoderStore object passed in, but maybe then it's best to not extend the class?
-        # Have to figure something out...
         self.store = store
 
         if isinstance(view_config, IntensityConfig):
@@ -214,33 +185,6 @@ class EncoderEmissions:
     def name(self):
         return self.store.name
 
-class EmissionsList:
-
-    def __init__(self, encoders: EncoderList, config: IntensityConfig | int) -> None:
-        self.encoders = list(map(lambda enc: EncoderEmissions(enc, config), encoders))
-
-    def __getitem__(self, key: int | str) -> EncoderEmissions:
-        # Simple integer indexing
-        if isinstance(key, int):
-            return self.encoders[key]
-        # Indexing by name is also possible
-        elif isinstance(key, str):
-            item = [x for x in self.encoders if x.name == key]
-            return item[0]
-        raise ValueError
-
-    # Would've been nice to have had in __getitem__(), but dealing
-    # with two separate return types is annoying so yeah, separate function it is lol
-    def get_slice(self, slice: slice) -> list[EncoderEmissions]:
-        return self.encoders[slice]
-
-    def __iter__(self):
-        return iter(self.encoders)
-
-    def __len__(self):
-        return len(self.encoders)
-
-
 class Metric(Enum):
     ENERGY = 1
     EMISSIONS = 2
@@ -285,7 +229,9 @@ class EncoderMeasurement:
 
         return self.stores[index]
 
-    def get_emissions(self, metric: Metric, get_best: bool = True, filter: Callable[[int | float], bool] | None = None) -> EncoderEmissions | None:
+    def get_emission_store(self, metric: Metric, get_best: bool = True, filter: Callable[[int | float], bool] | None = None) -> EncoderEmissions | None:
+        assert hasattr(self, "emissions"), "Emissions have not been calculated for this measurement. Please provide a view_config when instantiating the EncoderMeasurement object."
+
         metric_lst = enumerate(self.get_metric(metric))
 
         filtered_list = list(metric_lst) if filter is None else [val for val in metric_lst if filter(val[1])]
@@ -309,29 +255,3 @@ class EncoderMeasurement:
             return [config.bit_rate for config in self.configs]
         else:
             raise ValueError(f"Unknown metric: {metric}")
-
-class MeasurementList:
-
-    def __init__(self, measurements: list[dict], config: cfg.ParameterConfig, view_config: int | IntensityConfig | None = None) -> None:
-        self.measurements = list(map(lambda m: EncoderMeasurement(m, config, view_config), measurements))
-
-    def __getitem__(self, key: int | str) -> EncoderMeasurement:
-        # Simple integer indexing
-        if isinstance(key, int):
-            return self.measurements[key]
-        # Indexing by name is also possible
-        elif isinstance(key, str):
-            item = [x for x in self.measurements if x.base_name == key]
-            return item[0]
-        raise ValueError
-
-    # Would've been nice to have had in __getitem__(), but dealing
-    # with two separate return types is annoying so yeah, separate function it is lol
-    def get_slice(self, slice: slice) -> list[EncoderMeasurement]:
-        return self.measurements[slice]
-
-    def __iter__(self):
-        return iter(self.measurements)
-
-    def __len__(self):
-        return len(self.measurements)

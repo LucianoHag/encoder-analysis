@@ -147,8 +147,6 @@ power_decs = [5, 5, 5, 5, 5]
 vmafs = [96.3, 95.8, 95.1, 94.2, 93.1]
 bit_rates = [3.4, 2.2, 1.4, 1.0, 0.7]
 
-
-# TODO #16: Do something with the customization of the user device!
 [ut]
 # Indices in the arrays represent the following User Terminals:
 # 1: Smartphone, 2: Tablet, 3: Laptop, 4: TV, 5: Desktop PC
@@ -237,7 +235,7 @@ day = 14
 # General parameters for emissions calculation
 date = { year = 2026, month = 6, day = 2 } # Date for which to consider emissions
 max_view_count = 1000
-# TODO (optional) Add encoder to use for this calculation!
+# TODO Add encoder to use for this calculation!
 
 # Country bar-chart parameters
 # All possible countries/regions: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'DK1', 'DK2', 'SE1', 'SE2', 'SE3', 'SE4']

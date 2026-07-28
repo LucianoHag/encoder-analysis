@@ -73,7 +73,6 @@ class IntensityConfig:
         self.country_filter = em_cfg.get("countries", [])
         self.country = em_cfg.get("country", self.__default_country)  # Set to default if not specified
 
-        # TODO: Handle None case for this dict and combine parsing with other temporal dictionaries.
         temp_times_dict: dict[str, int] = em_cfg.get("temporal_times", {})
         self._bar_temporal_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}  # Default to default_hour for all variable temporal groups
         for k, v in temp_times_dict.items():
@@ -114,23 +113,6 @@ class IntensityConfig:
         if self.awake_hours is not None and (not isinstance(self.awake_hours, list) or len(self.awake_hours) != 2):
             print(f"Warning: 'awake_hours' should be a list of two integers. Got: {self.awake_hours}. Ignoring this configuration.")
             self.awake_hours = None
-
-    # def __convert_raw_temporal_times(self, raw_times: dict[str, int]) -> dict[TemporalGroup, int]:
-    #     """
-    #     Convert a raw dictionary of temporal times from the configuration file into a dictionary
-    #     with TemporalGroup keys and integer hour values.
-    #     """
-    #     converted_times: dict[TemporalGroup, int] = {tg: self.__default_hour for tg in TemporalGroup if tg != TemporalGroup.CONTINOUS}
-    #     for k, v in raw_times.items():
-    #         if k == "real_time":
-    #             converted_times[TemporalGroup.REAL_TIME] = v
-    #         elif k == "pre_processed":
-    #             converted_times[TemporalGroup.PRE_PROCESSED] = v
-    #         elif k == "distribution":
-    #             converted_times[TemporalGroup.DISTRIBUTION] = v
-    #         else:
-    #             print(f"Warning: Unknown temporal group '{k}' in bar_temporal_times configuration. Skipping this entry.")
-    #     return converted_times
 
     def filter_countries(self, countries: list[str]) -> list[str]:
         if not self.country_filter:
@@ -267,7 +249,8 @@ class IntensityConfig:
         current_nmae = np.mean(np.abs(forecasted_intensities - intensities)) / normalization_factor
 
         scaling_factor = target_nmae / current_nmae
-        log_errors *= scaling_factor  # TODO: fix assumption that e^z is approximately 1+z for small z, dunno how large becomes in this model :shrug:
+        # TODO: fix assumption that e^z is approximately 1+z for small z, dunno how large becomes in this model :shrug:
+        log_errors *= scaling_factor
         forecasted_intensities = intensities * np.exp(log_errors)
 
         # 1.5? Turn forcasted intensities back into IntensityDataPoints to give to _resolve_optimal_times function, which expects a list of IntensityDataPoints
@@ -396,7 +379,6 @@ class IntensityConfigList:
         options = self._date_options if include_default else self._date_options[1:]
 
         # Make a copy of the base configuration for every date option in the configuration
-        # TODO: possibly use replace instead of deepcopy? Allows for changes to be given immediately!
         result = [(deepcopy(base_config), opt) for opt in options]
 
         # Then, change the date for every configuration in the list to the accompanying date option
