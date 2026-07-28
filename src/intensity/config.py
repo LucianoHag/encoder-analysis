@@ -107,7 +107,7 @@ class IntensityConfig:
                 TemporalGroup.DISTRIBUTION: manual_dict.get("distribution", self.__default_hour),
             }
 
-        self.view_count = em_cfg.get("view_count", self.__default_view_count)
+        self.max_view_count = em_cfg.get("max_view_count", self.__default_view_count)
         self.name = em_cfg.get("name", "default")
 
         self.awake_hours = em_cfg.get("awake_hours", None)
@@ -326,11 +326,16 @@ class IntensityConfigList:
     # Store the base configuration and all possible parameter tweakings based on the provided raw configuration dict,
     # which comes straight from the TOML file!
     def __init__(self, raw_config: dict[str, Any] | None = None) -> None:
-        if raw_config is None and IntensityConfigList._instance is None:
+        assert self._instance is not None, "Singleton instance can never be None (apparently...)"
+        is_instantiated = getattr(self._instance, '_base_config', None) is not None
+
+        if raw_config is None and not is_instantiated:
             raise ValueError("Raw configuration dictionary must be provided to initialize IntensityConfigList")
-        elif raw_config is None:
+        elif is_instantiated:
             # This means the singleton instance is already returned from the __new__ method, so we can just return
             return
+
+        assert raw_config is not None, "Raw configuration not being None should logically be covered by the checks before this assertion"
 
         em_cfg: dict[str, Any] = raw_config.get("scenario", {}).get("emission", {})
         if em_cfg is None:

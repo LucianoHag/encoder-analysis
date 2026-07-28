@@ -235,8 +235,8 @@ day = 14
 
 [scenario.emission]
 # General parameters for emissions calculation
-date = { year = 2026, month = 6, day = 9 } # Date for which to consider emissions
-view_count = 1000
+date = { year = 2026, month = 6, day = 2 } # Date for which to consider emissions
+max_view_count = 1000
 # TODO (optional) Add encoder to use for this calculation!
 
 # Country bar-chart parameters

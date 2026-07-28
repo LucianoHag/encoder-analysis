@@ -3,6 +3,7 @@ import numpy as np
 from typing import Callable
 
 from src.intensity.config import IntensityConfig, IntensityMoment
+from src.demand.demand_curve import DemandCurve
 from .enums import NetworkType, EnergyOrigin
 import src.data.parameter_config as cfg
 from src.intensity.multiplicaton import create_energy_intensity
@@ -145,21 +146,25 @@ class EncoderEmissions:
         self.store = store
 
         if isinstance(view_config, IntensityConfig):
-            view_count: int = view_config.view_count
+            max_view_count: int = view_config.max_view_count
         else:
-            view_count: int = view_config
+            max_view_count: int = view_config
 
-        self.E_UT = store._calc_E_UT(view_count)
-        self.E_VP_Tx = store._calc_E_VP_Tx(view_count)
-        self.E_NW_UT = store._calc_E_NW_UT(view_count)
+        demand_curve = DemandCurve()
+        view_counts = [demand_curve.from_max(max_view_count, i) for i in range(24)]
 
-    def get_emissions(self, intensities: dict[TemporalGroup, float]) -> list[float]:
+        self.E_UT: list[float] = [store._calc_E_UT(view_count) for view_count in view_counts]
+        self.E_VP_Tx: list[float] = [store._calc_E_VP_Tx(view_count) for view_count in view_counts]
+        self.E_NW_UT: list[float] = [store._calc_E_NW_UT(view_count) for view_count in view_counts]
+
+    def get_emissions(self, intensities: dict[TemporalGroup, float], real_time_hour: int) -> list[float]:
         """
         Multiply the energy usage of each component with the energy intensity of the corresponding temporal group, to get the carbon emissions for each component.
         """
         assert self.E_NW_UT is not None, "Energy components have not been stored yet. Should have been calculated during instantiation of the class!"
         assert self.E_UT is not None, "Energy components have not been stored yet. Should have been calculated during instantiation of the class!"
         assert self.E_VP_Tx is not None, "Energy components have not been stored yet. Should have been calculated during instantiation of the class!"
+        assert 0 <= real_time_hour <= 23, "Real time hour must be between 0 and 23"
 
         # Shorthand for the store object, just to increase readability of the code below
         store = self.store
@@ -175,9 +180,9 @@ class EncoderEmissions:
         C_VP_store = store.E_VP_store * intensities[TemporalGroup.CONTINOUS]
         C_VP_0     = store.c.E_VP_0 * intensities[TemporalGroup.REAL_TIME]
 
-        C_UT       = self.E_UT * intensities[TemporalGroup.REAL_TIME]
-        C_VP_Tx    = self.E_VP_Tx * intensities[TemporalGroup.REAL_TIME]
-        C_NW_UT    = self.E_NW_UT * intensities[TemporalGroup.REAL_TIME]
+        C_UT       = self.E_UT[real_time_hour] * intensities[TemporalGroup.REAL_TIME]
+        C_VP_Tx    = self.E_VP_Tx[real_time_hour] * intensities[TemporalGroup.REAL_TIME]
+        C_NW_UT    = self.E_NW_UT[real_time_hour] * intensities[TemporalGroup.REAL_TIME]
 
         C_VP = C_VP_0 + C_VP_Tx + C_VP_Rx + C_VP_copy + C_VP_dec + C_VP_enc + C_VP_store
 
@@ -189,10 +194,9 @@ class EncoderEmissions:
         return origin_list
 
     def calculate_emissions(self, moment: IntensityMoment) -> float:
-        # TODO: figure out which parameters to take, an intensitymoment or a dict of intensities, where does the responsibility of intensity calculation lie?
 
         intensities = self.calculate_intensities(moment)
-        emissions = self.get_emissions(intensities)
+        emissions = self.get_emissions(intensities, moment.hours[TemporalGroup.REAL_TIME])
 
         return sum(emissions)
 
@@ -245,7 +249,7 @@ class Metric(Enum):
 
 class EncoderMeasurement:
 
-    def __init__(self, information: dict, config: cfg.ParameterConfig, view_count: int | IntensityConfig | None = None) -> None:
+    def __init__(self, information: dict, config: cfg.ParameterConfig, view_config: int | IntensityConfig | None = None) -> None:
         self.base_name = information.get("base_name", "")
 
         names = information.get("names", [])
@@ -258,8 +262,8 @@ class EncoderMeasurement:
         self.configs = [EncoderConfig(f"{self.base_name}_{name}", bit_rate, p_dec, p_enc) for name, bit_rate, p_dec, p_enc in zip(names, bit_rates, power_decs, power_encs)]
         self.stores = [EncoderStore(cfg, config) for cfg in self.configs]
 
-        if view_count is not None:
-            self.emissions = [EncoderEmissions(store, view_count) for store in self.stores]
+        if view_config is not None:
+            self.emissions = [EncoderEmissions(store, view_config) for store in self.stores]
 
         self.vmafs = information.get("vmafs", [])
 
@@ -308,8 +312,8 @@ class EncoderMeasurement:
 
 class MeasurementList:
 
-    def __init__(self, measurements: list[dict], config: cfg.ParameterConfig, view_count: int | IntensityConfig | None = None) -> None:
-        self.measurements = list(map(lambda m: EncoderMeasurement(m, config, view_count), measurements))
+    def __init__(self, measurements: list[dict], config: cfg.ParameterConfig, view_config: int | IntensityConfig | None = None) -> None:
+        self.measurements = list(map(lambda m: EncoderMeasurement(m, config, view_config), measurements))
 
     def __getitem__(self, key: int | str) -> EncoderMeasurement:
         # Simple integer indexing

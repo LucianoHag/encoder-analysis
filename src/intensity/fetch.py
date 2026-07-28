@@ -43,8 +43,7 @@ class IntensityResponse:
 
     def __post_init__(self):
         assert self.from_date == self.data[0].timestamp, "Start timestamp must be equal to the first data point's timestamp"
-        assert self.until_date != self.data[-1].timestamp, "End timestamp must be equal to the last data point's timestamp"
-
+        assert self.until_date != self.data[-1].timestamp, "End timestamp must be unequal to the last data point's timestamp"
 
     def __getitem__(self, hour: int) -> IntensityDataPoint:
         """

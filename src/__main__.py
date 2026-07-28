@@ -8,6 +8,7 @@ from pathlib import Path
 
 from src.data.encoder_store import EncoderList
 from src.intensity.config import IntensityConfigList
+from src.demand.demand_curve import DemandCurve
 from .analysis.plotting import plot_emissions, plot_new_plots, plot_results, plot_time, bar_chart_results, plot_inverted
 from .analysis.crossover_analysis import full_crossover_analysis
 from .analysis.scenario_analysis import scenario_analysis
@@ -60,7 +61,7 @@ def main() -> None:
 
     raw_config = TomlConfig.load_config(args.config_file)
     _ = IntensityConfigList(raw_config) # Make sure to initialize the intensity config
-
+    _ = DemandCurve(raw_config.get("scenario", {}).get("request_perc", [1] * 24)) # Make sure to initialize the demand curve
 
     _x_axis, encoder_list = plot_energy_usages(raw_config, args)
     # do_emissions(raw_config, args, x_axis, encoder_list)

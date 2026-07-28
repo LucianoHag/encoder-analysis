@@ -10,7 +10,7 @@ from pathlib import Path
 from src.data.enums import EnergyOrigin
 from src.data.encoder_store import EmissionsList, EncoderConfig, EncoderStore, EncoderList, MeasurementList, Metric, EncoderEmissions
 from src.data.parameter_config import ParameterConfig
-from src.intensity.config import IntensityConfig, IntensityConfigList, IntensityMoment
+from src.intensity.config import IntensityConfig, IntensityConfigList, IntensityMoment, TemporalGroup
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
 from src.intensity.fetch import get_countries
@@ -32,7 +32,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
 
     raw_config: list[dict[str, Any]] = TomlConfig.toml_config.get("measurements", [])
     param_config = encoder_list[0].config  # TODO: fix hacky way to get the (global) param_config
-    measurement_list = MeasurementList(raw_config, param_config, view_count=intensity_config)
+    measurement_list = MeasurementList(raw_config, param_config, view_config=intensity_config)
     plot_vmaf_emissions(measurement_list, store_dir)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
@@ -653,8 +653,7 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
     fig.savefig(f"{path}/scheduling_comparison_box.png")
 
 def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: IntensityMoment | None = None) -> None:
-    # TODO: angle #3: plot the additional emissions associated with an increase in the VMAF score
-
+    # TODO: figure out where you want the VMAF score to begin
     # x_axis = np.arange(60, 100, 1, dtype=np.int_)
     x_axis = np.arange(80, 100, 1, dtype=np.int_)
 
@@ -662,6 +661,7 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
 
     true_moment: IntensityMoment = moment if moment is not None else IntensityConfigList().get_default_moment()
     intensities = EncoderEmissions.calculate_intensities(true_moment)
+    real_time_hour = true_moment.hours[TemporalGroup.REAL_TIME]
 
     for measurement in measurements:
         # For every measurement, get the emissions associated with the VMAF score being >x for every x in x_axis
@@ -674,7 +674,7 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
             if emission_store is None:
                 meas_emissions.append(np.nan)
                 continue
-            emissions = sum(emission_store.get_emissions(intensities))
+            emissions = sum(emission_store.get_emissions(intensities, real_time_hour))
             meas_emissions.append(emissions)
 
         mother_list.append(meas_emissions)
@@ -689,7 +689,7 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
 
     base_date = true_moment.date
     date_str = base_date.strftime("%d %B %Y")
-    date_str = f"{date_str}, {true_moment.hours[0]:02d}:00"
+    date_str = f"{date_str}, {real_time_hour:02d}:00"
 
     ax.set_xlabel("VMAF score")
     ax.set_ylabel("Associated emissions")
