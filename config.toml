@@ -4,7 +4,7 @@
 [meta]
 # Can be used for meta-program stuff e.g.:
 # print progress bar? Print variables? etc.
-datapoints = 8
+datapoints = 32
 image_path = "./images/"
 # emission_data_path = "./data/NL_2024_hourly.csv"
 # Below values can be used in np.logspace for customization!
@@ -200,9 +200,9 @@ amount = 10
 # What percentage of requests comes from which hour of the day
 # Index 0 -> 00:00 - 01:00, Index 1 -> 01:00 - 02:00, etc.
 request_perc = [
-    3,
-    0,
-    0,
+    1,
+    1,
+    1,
     1,
     1,
     1,
@@ -235,7 +235,12 @@ day = 14
 # General parameters for emissions calculation
 date = { year = 2026, month = 6, day = 2 } # Date for which to consider emissions
 max_view_count = 1000
-# TODO Add encoder to use for this calculation!
+# Encoder to use for emissions calculation, specified in one of three ways:
+## 1. Name of the encoder, from the encoders array
+## 2. Index of the encoder in the encoders array (0-indexed)
+## 3. An array of 2 numbers; number 1 signifies the index of the encoder in the measurements array (0-indexed),
+##    and number 2 specifies the exact measurement to be used from this array of measurements (0-indexed)
+encoder = [3, 4]
 
 # Country bar-chart parameters
 # All possible countries/regions: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'DK1', 'DK2', 'SE1', 'SE2', 'SE3', 'SE4']

@@ -8,10 +8,10 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from pathlib import Path
 from src.data.enums import EnergyOrigin
-from src.data.encoder_lists import EncoderList, EmissionsList, MeasurementList
-from src.data.encoder_store import EncoderConfig, EncoderStore, Metric, EncoderEmissions
+from src.data.encoder_lists import EncoderList, EmissionsList, MeasurementList, get_encoder_value
+from src.data.encoder_store import EncoderData, EncoderStore, Metric, EncoderEmissions
 from src.data.parameter_config import ParameterConfig
-from src.intensity.config import IntensityConfig, IntensityConfigList, IntensityMoment, TemporalGroup
+from src.intensity.config import IntensityConfigList, IntensityMoment, TemporalGroup
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
 from src.intensity.fetch import get_countries
@@ -22,18 +22,34 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
     intensity_config = IntensityConfigList().get_base_config()
     emissions_list = EmissionsList(encoder_list, intensity_config)
 
-    plot_hourly_emissions(emissions_list, store_dir)
-    plot_hourly_emissions_countries(emissions_list, store_dir)
-    plot_geo_emissions(emissions_list, store_dir)
-    plot_reduction_potential(emissions_list, store_dir)
-    plot_reduction_potential_box(emissions_list, store_dir)
-    plot_scheduling_comparison(emissions_list, store_dir)
-    plot_scheduling_comparison(emissions_list, store_dir, True)
-    plot_scheduling_comparison_box(emissions_list, store_dir, True)
-
     raw_config: list[dict[str, Any]] = TomlConfig.toml_config.get("measurements", [])
     param_config = ParameterConfig.get_instance()
-    measurement_list = MeasurementList(raw_config, param_config, view_config=intensity_config)
+    measurement_list = MeasurementList(
+        raw_config, param_config, view_config=intensity_config
+    )
+    if isinstance(intensity_config.encoder_selector, tuple):
+        emission_store = get_encoder_value(
+            measurement_list, intensity_config.encoder_selector
+        )
+    else:
+        emission_store = get_encoder_value(
+            emissions_list, intensity_config.encoder_selector
+        )
+
+    if not isinstance(emission_store, EncoderEmissions):
+        raise TypeError(f"Expected EncoderEmissions, got {type(emission_store)}")
+
+    print("Chosen emission_store: ", emission_store.name)
+
+    plot_hourly_emissions(emission_store, store_dir)
+    plot_hourly_emissions_countries(emission_store, store_dir)
+    plot_geo_emissions(emission_store, store_dir)
+    plot_reduction_potential(emission_store, store_dir)
+    plot_reduction_potential_box(emission_store, store_dir)
+    plot_scheduling_comparison(emission_store, store_dir)
+    plot_scheduling_comparison(emission_store, store_dir, True)
+    plot_scheduling_comparison_box(emission_store, store_dir, True)
+
     plot_vmaf_emissions(measurement_list, store_dir)
 
 def plot_results(x_axis: npt.NDArray[np.float64],
@@ -258,7 +274,7 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
     # Save the figure to the file system
     fig.savefig(f"{path}/emissions_plot.png")
 
-def plot_inverted(config: ParameterConfig, path: Path) -> None:
+def plot_inverted(config: ParameterConfig, path: Path, encoders: EncoderList) -> None:
     """
     This function plots an inverted graph compared to the "normal"
     graph that plots total energy usage against the number of views,
@@ -269,11 +285,11 @@ def plot_inverted(config: ParameterConfig, path: Path) -> None:
     """
 
     num_pts = 32
-    enc_p_min = min(map(lambda enc: enc.enc_cfg.p_enc, config.encoders))
-    enc_p_max = max(map(lambda enc: enc.enc_cfg.p_enc, config.encoders))
-    dec_p_min = min(map(lambda enc: enc.enc_cfg.p_dec, config.encoders))
-    dec_p_max = max(map(lambda enc: enc.enc_cfg.p_dec, config.encoders))
-    # min_enc_power = map(lambda enc: enc., config.encoders)
+    enc_p_min = min(map(lambda enc: enc.enc_cfg.p_enc, encoders))
+    enc_p_max = max(map(lambda enc: enc.enc_cfg.p_enc, encoders))
+    dec_p_min = min(map(lambda enc: enc.enc_cfg.p_dec, encoders))
+    dec_p_max = max(map(lambda enc: enc.enc_cfg.p_dec, encoders))
+    # min_enc_power = map(lambda enc: enc., encoders)
     enc_powers = np.geomspace(enc_p_min, enc_p_max, num=num_pts)
     dec_powers = np.geomspace(dec_p_min, dec_p_max, num=num_pts)
     # Bit rates min/max values taken from: https://support.google.com/youtube/answer/2853702?hl=en
@@ -282,7 +298,7 @@ def plot_inverted(config: ParameterConfig, path: Path) -> None:
 
     enc_stores: list[EncoderStore] = []
     for i, enc_power in enumerate(enc_powers):
-        cfg = EncoderConfig(name=f"{enc_power:.2f}", bit_rate=bit_rates[i], p_dec=dec_powers[i], p_enc=enc_power)
+        cfg = EncoderData(name=f"{enc_power:.2f}", bit_rate=bit_rates[i], p_dec=dec_powers[i], p_enc=enc_power)
         store = EncoderStore(enc_config=cfg, config=config)
         enc_stores.append(store)
 
@@ -336,12 +352,12 @@ def plot_inverted(config: ParameterConfig, path: Path) -> None:
     fig.savefig(f"{path}/inverted_graph.png")
 
 
-def plot_hourly_emissions(encoders: EmissionsList, path: Path) -> None:
+def plot_hourly_emissions(emission_store: EncoderEmissions, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
     configs = base_config_list.get_date_options(False)
-    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
+    intensities = [calculate_emission_data_diurnal(x_axis, config, emission_store) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -359,12 +375,12 @@ def plot_hourly_emissions(encoders: EmissionsList, path: Path) -> None:
 
     fig.savefig(f"{path}/hourly_emissions.png")
 
-def plot_hourly_emissions_countries(encoders: EmissionsList, path: Path) -> None:
+def plot_hourly_emissions_countries(emission_store: EncoderEmissions, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
     configs = base_config_list.get_country_options()
-    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
+    intensities = [calculate_emission_data_diurnal(x_axis, config, emission_store) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -382,12 +398,12 @@ def plot_hourly_emissions_countries(encoders: EmissionsList, path: Path) -> None
 
     fig.savefig(f"{path}/hourly_emissions_countries.png")
 
-def plot_geo_emissions(encoders: EmissionsList, path: Path, relative_emissions: bool = False):
+def plot_geo_emissions(emission_store: EncoderEmissions, path: Path, relative_emissions: bool = False):
     x_axis = get_countries(True)
 
     config_list = IntensityConfigList()
     configs = config_list.get_hour_options(False)
-    intensities = [calculate_emission_data_geographical(x_axis, config, encoders[0]) for config in configs]
+    intensities = [calculate_emission_data_geographical(x_axis, config, emission_store) for config in configs]
 
     if relative_emissions:
         min_intensity = min([min(intensity) for intensity in intensities])
@@ -411,14 +427,14 @@ def plot_geo_emissions(encoders: EmissionsList, path: Path, relative_emissions: 
 
     fig.savefig(f"{path}/country_emissions.png")
 
-def plot_reduction_potential(encoders: EmissionsList, path: Path, relative: bool = True) -> None:
+def plot_reduction_potential(emission_store: EncoderEmissions, path: Path, relative: bool = True) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
     base_config_list = IntensityConfigList()
     configs = base_config_list.get_country_options()
 
-    reduction_potential = [calculate_temporal_reduction_potential(config, encoders[0], relative) for config in configs]
+    reduction_potential = [calculate_temporal_reduction_potential(config, emission_store, relative) for config in configs]
     countries = [config.country for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
@@ -439,7 +455,7 @@ def plot_reduction_potential(encoders: EmissionsList, path: Path, relative: bool
 
     fig.savefig(f"{path}/reduction_potential.png")
 
-def plot_reduction_potential_box(encoders: EmissionsList, path: Path, relative: bool = True) -> None:
+def plot_reduction_potential_box(emission_store: EncoderEmissions, path: Path, relative: bool = True) -> None:
     # This function plots the reduction potential within a given country as a bar-chart
     # Meaning, there'll be a (normalized) bar for each country, showing how much % of emissions
     # can be saved by streaming at a more optimal time of day (and maybe even another encoder? ...)
@@ -472,7 +488,7 @@ def plot_reduction_potential_box(encoders: EmissionsList, path: Path, relative: 
         for config in configs:
             config.date = config.date.replace(day=day)
 
-        reduction_potential = [calculate_temporal_reduction_potential(config, encoders[0], relative) for config in configs]
+        reduction_potential = [calculate_temporal_reduction_potential(config, emission_store, relative) for config in configs]
 
         mother_list.append(reduction_potential)
 
@@ -502,7 +518,7 @@ def plot_reduction_potential_box(encoders: EmissionsList, path: Path, relative: 
 
     fig.savefig(f"{path}/reduction_potential_box.png")
 
-def plot_scheduling_comparison(encoders: EmissionsList, path: Path, relative: bool = False) -> None:
+def plot_scheduling_comparison(emission_store: EncoderEmissions, path: Path, relative: bool = False) -> None:
 
     # This function plots the difference in emissions between scheduling strategies.
 
@@ -517,7 +533,7 @@ def plot_scheduling_comparison(encoders: EmissionsList, path: Path, relative: bo
 
     x_axis = np.arange(24, dtype=np.int_)
 
-    intensities = [calculate_emission_data_diurnal(x_axis, config, encoders[0]) for config in configs]
+    intensities = [calculate_emission_data_diurnal(x_axis, config, emission_store) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -551,7 +567,7 @@ def plot_scheduling_comparison(encoders: EmissionsList, path: Path, relative: bo
 
     fig.savefig(f"{path}/scheduling_comparison{'_rel' if relative else '_abs'}.png")
 
-def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative: bool = False) -> None:
+def plot_scheduling_comparison_box(emission_store: EncoderEmissions, path: Path, relative: bool = False) -> None:
     # This function plots the difference in emissions between scheduling strategies.
 
     config_list = IntensityConfigList()
@@ -605,7 +621,7 @@ def plot_scheduling_comparison_box(encoders: EmissionsList, path: Path, relative
                 config.date = config.date.replace(day=day)
 
             x_axis = np.arange(24, dtype=np.int_)
-            intensity_diffs = [calculate_emission_data_diurnal(x_axis, config, encoders[0], False) for config in configs]
+            intensity_diffs = [calculate_emission_data_diurnal(x_axis, config, emission_store, False) for config in configs]
 
             base_intensity = intensity_diffs.pop()
             intensity_diffs = [intensity - base_intensity for intensity in intensity_diffs]

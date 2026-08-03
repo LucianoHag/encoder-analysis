@@ -1,8 +1,16 @@
-from typing import Iterator
+from collections.abc import Iterator
+from typing import Any
 
-from .encoder_store import EncoderStore, EncoderConfig, EncoderEmissions, EncoderMeasurement
-from src.intensity.config import IntensityConfig
 from src.data.parameter_config import ParameterConfig
+from src.intensity.config import IntensityConfig
+
+from .encoder_store import (
+    EncoderData,
+    EncoderEmissions,
+    EncoderMeasurement,
+    EncoderStore,
+)
+
 
 class GenericList[T]:
     def __init__(self, items: list[T]) -> None:
@@ -12,11 +20,15 @@ class GenericList[T]:
         # Simple integer indexing
         if isinstance(key, int):
             return self.items[key]
+
         # Indexing by name is also possible
         elif isinstance(key, str):
             item = [x for x in self.items if getattr(x, "name", "") == key]
+            if len(item) == 0:
+                raise KeyError(f"No item found with name '{key}'")
             return item[0]
-        raise ValueError
+
+        raise ValueError(f"Invalid key type: {type(key)}, with value: {key}")
 
     # Would've been nice to have had in __getitem__(), but dealing
     # with two separate return types is annoying so yeah, separate function it is lol
@@ -29,17 +41,78 @@ class GenericList[T]:
     def __len__(self) -> int:
         return len(self.items)
 
+
 class EncoderList(GenericList[EncoderStore]):
-    def __init__(self, cfgs: list[EncoderConfig], config: ParameterConfig) -> None:
+    def __init__(self, cfgs: list[EncoderData], config: ParameterConfig) -> None:
         encoders = list(map(lambda cfg: EncoderStore(cfg, config), cfgs))
         super().__init__(encoders)
+
+    @classmethod
+    def from_raw_config(cls, raw_config: dict[str, Any], config: ParameterConfig) -> "EncoderList":
+        encoders = raw_config["encoders"]
+        if raw_config["meta"]["fixed_encoders"]:
+            encoders = [
+                {"name": "LOW_ENERGY", "bit_rate": 80, "power_dec": 0.719, "power_enc": 0.2},
+                {"name": "HIGH_ENERGY", "bit_rate": 32, "power_dec": 24.42, "power_enc": 90_000},
+            ]
+        encoder_cfgs: list[EncoderData] = list(map(lambda x: EncoderData(x["name"], x["bit_rate"], x["power_dec"], x["power_enc"]), encoders))
+        return cls(encoder_cfgs, config)
+
 
 class EmissionsList(GenericList[EncoderEmissions]):
     def __init__(self, encoders: EncoderList, config: IntensityConfig | int) -> None:
         emissions_list = [EncoderEmissions(enc, config) for enc in encoders]
         super().__init__(emissions_list)
 
+
 class MeasurementList(GenericList[EncoderMeasurement]):
-    def __init__(self, measurements: list[dict], config: ParameterConfig, view_config: int | IntensityConfig | None = None) -> None:
-        measurements_list = [EncoderMeasurement(m, config, view_config) for m in measurements]
+    def __init__(
+        self,
+        measurements: list[dict],
+        config: ParameterConfig,
+        view_config: int | IntensityConfig | None = None,
+    ) -> None:
+        measurements_list = [
+            EncoderMeasurement(m, config, view_config) for m in measurements
+        ]
         super().__init__(measurements_list)
+
+
+def get_encoder_value(
+    list: EncoderList | EmissionsList | MeasurementList,
+    selector: str | int | tuple[int, int] | None,
+) -> EncoderStore | EncoderEmissions:
+    # Encoder to be selected, specified in one of three ways:
+    # 1. Name of the encoder, from the encoders array;
+    # 2. Index of the encoder in the encoders array (0-indexed);
+    # 3. An array of 2 numbers; number 1 signifies the index of the encoder in the measurements array (0-indexed),
+    #    and number 2 specifies the exact measurement to be used from this array of measurements (0-indexed)
+
+    if selector is None:
+        raise ValueError("Encoder selector cannot be None")
+
+    if isinstance(selector, tuple) and isinstance(list, MeasurementList):
+        if len(selector) != 2:
+            raise ValueError(
+                f"Encoder selector as a tuple must have exactly 2 elements. Got: {selector}"
+            )
+
+        measurement_index, measurement_subindex = selector
+        if not (0 <= measurement_index < len(list)):
+            raise IndexError(
+                f"Measurement index {measurement_index} is out of bounds for the measurements list of length {len(list)}."
+            )
+        measurement = list[measurement_index]
+
+        if not (0 <= measurement_subindex < len(measurement)):
+            raise IndexError(
+                f"Measurement subindex {measurement_subindex} is out of bounds for the measurements in the selected measurement."
+            )
+        return measurement[(False, measurement_subindex)]
+
+    elif isinstance(selector, int | str) and isinstance(
+        list, (EncoderList, EmissionsList)
+    ):
+        return list[selector]
+
+    raise ValueError(f"Invalid encoder selector: {selector}")

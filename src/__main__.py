@@ -1,8 +1,6 @@
-from logging import config
 from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 import argparse
 from pathlib import Path
 
@@ -60,33 +58,30 @@ def main() -> None:
         return
 
     raw_config = TomlConfig.load_config(args.config_file)
+    param_config = ParameterConfig(raw_config)
+    encoder_list = EncoderList.from_raw_config(raw_config, param_config)
+
     _ = IntensityConfigList(raw_config) # Make sure to initialize the intensity config
     _ = DemandCurve(raw_config.get("scenario", {}).get("request_perc", [1] * 24)) # Make sure to initialize the demand curve
 
-    _x_axis, encoder_list = plot_energy_usages(raw_config, args)
-    # do_emissions(raw_config, args, x_axis, encoder_list)
+    plot_energy_usages(param_config, encoder_list, args)
+    # do_static_emissions(raw_config, args, param_config, encoder_list)
     plot_new_plots(encoder_list, args.store_dir)
 
 
-def plot_energy_usages(raw_config: dict[str, Any], args: argparse.Namespace) -> tuple[npt.NDArray[np.float64], EncoderList]:
-    config = ParameterConfig(raw_config)
-    x_axis = np.logspace(raw_config["meta"]["views"]["min_e"], raw_config["meta"]["views"]["max_e"], num=args.datapoints)
-    use_fixed = raw_config["meta"]["fixed_encoders"]
-    encoder_list = config.encoders if not use_fixed else config.fixed_encoders
+def plot_energy_usages(config: ParameterConfig, encoder_list: EncoderList, args: argparse.Namespace) -> None:
 
     scenario_analysis(encoder_list)
     crossovers: list[tuple[int, str]] = full_crossover_analysis(encoder_list)
     print(f"Crossover at request count: {crossovers}")
 
-    plot_results(x_axis, args.store_dir, encoder_list, np.array(list(map(lambda x: x[0], crossovers))))
+    plot_results(config.x_axis, args.store_dir, encoder_list, np.array(list(map(lambda x: x[0], crossovers))))
 
-    bar_chart_results(x_axis, args.store_dir, encoder_list)
+    bar_chart_results(config.x_axis, args.store_dir, encoder_list)
 
-    plot_inverted(config, args.store_dir)
+    plot_inverted(config, args.store_dir, encoder_list)
 
-    return x_axis, encoder_list
-
-def do_emissions(raw_config: dict[str, Any], args: argparse.Namespace, x_axis: npt.NDArray[np.float64], encoder_list: EncoderList) -> None:
+def do_static_emissions(raw_config: dict[str, Any], args: argparse.Namespace, config: ParameterConfig, encoder_list: EncoderList) -> None:
     intensity_path_raw = raw_config["meta"].get("emission_data_path", None)
 
     if intensity_path_raw is None:
@@ -111,7 +106,7 @@ def do_emissions(raw_config: dict[str, Any], args: argparse.Namespace, x_axis: n
     request_distr = np.array(raw_config.get("scenario", {}).get("request_perc", [1] * 24))
     plot_time(time_intensity, request_distr, args.store_dir)
 
-    plot_emissions(x_axis, time_intensity, request_distr, args.store_dir, encoder_list)
+    plot_emissions(config.x_axis, time_intensity, request_distr, args.store_dir, encoder_list)
 
 
 def no_emission_data():

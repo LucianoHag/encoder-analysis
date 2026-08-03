@@ -1,15 +1,15 @@
 from enum import Enum
 import numpy as np
-from typing import Callable
+from collections.abc import Callable
 
 from src.intensity.config import IntensityConfig, IntensityMoment
 from src.demand.demand_curve import DemandCurve
 from .enums import NetworkType, EnergyOrigin
-import src.data.parameter_config as cfg
+from src.data.parameter_config import ParameterConfig
 from src.intensity.multiplicaton import create_energy_intensity
 from src.intensity.config import TemporalGroup
 
-class EncoderConfig:
+class EncoderData:
 
     def __init__(self, name: str, bit_rate: float, p_dec: float, p_enc: float):
         self.bit_rate = bit_rate
@@ -19,7 +19,7 @@ class EncoderConfig:
 
 class EncoderStore:
 
-    def __init__(self, enc_config: EncoderConfig, config: cfg.ParameterConfig) -> None:
+    def __init__(self, enc_config: EncoderData, config: ParameterConfig) -> None:
         # Indicate for which encoder type we're currently storing data
         self.enc_cfg = enc_config
         # Just to keep a pointer to the configuration, in a short variable name
@@ -193,7 +193,7 @@ class Metric(Enum):
 
 class EncoderMeasurement:
 
-    def __init__(self, information: dict, config: cfg.ParameterConfig, view_config: int | IntensityConfig | None = None) -> None:
+    def __init__(self, information: dict, config: ParameterConfig, view_config: int | IntensityConfig | None = None) -> None:
         self.base_name = information.get("base_name", "")
 
         names = information.get("names", [])
@@ -203,7 +203,7 @@ class EncoderMeasurement:
         power_decs = information.get("power_decs", [])
 
         # Store the configs for easy data retrieval, and the stores for easy energy/emissions calculations
-        self.configs = [EncoderConfig(f"{self.base_name}_{name}", bit_rate, p_dec, p_enc) for name, bit_rate, p_dec, p_enc in zip(names, bit_rates, power_decs, power_encs)]
+        self.configs = [EncoderData(f"{self.base_name}_{name}", bit_rate, p_dec, p_enc) for name, bit_rate, p_dec, p_enc in zip(names, bit_rates, power_decs, power_encs)]
         self.stores = [EncoderStore(cfg, config) for cfg in self.configs]
 
         if view_config is not None:
@@ -215,6 +215,43 @@ class EncoderMeasurement:
         length = len(self.stores)
         if not all(len(lst) == length for lst in [self.configs, self.vmafs]):
             raise ValueError("All lists in the encoder measurement must have the same length.")
+
+    def __len__(self) -> int:
+        return len(self.stores)
+
+    def __getitem__(self, full_key: tuple[bool, int] | tuple[bool, str]) -> EncoderStore | EncoderEmissions:
+        """
+        Get an encoder store or emissions store by index or name.
+
+        Indexing can be done through a tuple, where the first element indicates the return type of the function:
+        - True: return an EncoderStore object
+        - False: return an EncoderEmissions object
+
+        The second element of the tuple can be either an integer (for index) or a string (for name).
+        """
+
+        return_store = full_key[0]
+        key: int | str = full_key[1]
+
+        # Simple integer indexing
+        if isinstance(key, int):
+            if return_store:  # Return EncoderStore
+                return self.stores[key]
+            else:
+                return self.emissions[key]
+
+        # Indexing by name is also possible
+        elif isinstance(key, str):
+            matches = [x for x in enumerate(self.stores) if getattr(x[1], "name", "") == key]
+            if len(matches) == 0:
+                raise ValueError(f"Key '{key}' not found in EncoderMeasurement.")
+
+            index, store = matches[0]
+            if return_store:
+                return store
+            else:
+                return self.emissions[index]
+        raise ValueError("Key not found.")
 
     def get_encoder(self, metric: Metric, get_best: bool = True, filter: Callable[[int | float], bool] | None = None) -> EncoderStore | None:
         metric_lst = enumerate(self.get_metric(metric))
