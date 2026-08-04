@@ -62,7 +62,8 @@ def main() -> None:
     encoder_list = EncoderList.from_raw_config(raw_config, param_config)
 
     _ = IntensityConfigList(raw_config) # Make sure to initialize the intensity config
-    _ = DemandCurve(raw_config.get("scenario", {}).get("request_perc", [1] * 24)) # Make sure to initialize the demand curve
+    curve = DemandCurve(raw_config) # Make sure to initialize the demand curve
+    curve.plot_curve(args.store_dir)
 
     plot_energy_usages(param_config, encoder_list, args)
     # do_static_emissions(raw_config, args, param_config, encoder_list)

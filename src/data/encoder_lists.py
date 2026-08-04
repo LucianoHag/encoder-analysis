@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Self
 
 from src.data.parameter_config import ParameterConfig
 from src.intensity.config import IntensityConfig
@@ -48,14 +48,20 @@ class EncoderList(GenericList[EncoderStore]):
         super().__init__(encoders)
 
     @classmethod
-    def from_raw_config(cls, raw_config: dict[str, Any], config: ParameterConfig) -> "EncoderList":
-        encoders = raw_config["encoders"]
+    def from_raw_config(cls, raw_config: dict[str, Any], config: ParameterConfig) -> Self:
         if raw_config["meta"]["fixed_encoders"]:
-            encoders = [
-                {"name": "LOW_ENERGY", "bit_rate": 80, "power_dec": 0.719, "power_enc": 0.2},
-                {"name": "HIGH_ENERGY", "bit_rate": 32, "power_dec": 24.42, "power_enc": 90_000},
-            ]
+            return cls.get_fixed_encoders(config)
+
+        encoders: list[dict] = raw_config["encoders"]
         encoder_cfgs: list[EncoderData] = list(map(lambda x: EncoderData(x["name"], x["bit_rate"], x["power_dec"], x["power_enc"]), encoders))
+        return cls(encoder_cfgs, config)
+
+    @classmethod
+    def get_fixed_encoders(cls, config: ParameterConfig) -> Self:
+        encoder_cfgs = [
+            EncoderData("LOW_ENERGY", 80, 0.719, 0.2),
+            EncoderData("HIGH_ENERGY", 32, 24.42, 90_000),
+        ]
         return cls(encoder_cfgs, config)
 
 
