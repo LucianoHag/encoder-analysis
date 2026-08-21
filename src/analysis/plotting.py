@@ -11,6 +11,7 @@ from src.data.enums import EnergyOrigin
 from src.data.encoder_lists import EncoderList, EmissionsList, MeasurementList, get_encoder_value
 from src.data.encoder_store import EncoderData, EncoderStore, Metric, EncoderEmissions
 from src.data.parameter_config import ParameterConfig
+from src.intensity.cache import get_daily_intensity
 from src.intensity.config import IntensityConfigList, IntensityMoment, TemporalGroup
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
@@ -41,6 +42,7 @@ def plot_new_plots(encoder_list: EncoderList, store_dir: Path) -> None:
 
     print("Chosen emission_store: ", emission_store.name)
 
+    plot_basic_emissions(store_dir)
     plot_hourly_emissions(emission_store, store_dir)
     plot_hourly_emissions_countries(emission_store, store_dir)
     plot_geo_emissions(emission_store, store_dir)
@@ -351,6 +353,33 @@ def plot_inverted(config: ParameterConfig, path: Path, encoders: EncoderList) ->
     # Save the figure to the file system
     fig.savefig(f"{path}/inverted_graph.png")
 
+
+def plot_basic_emissions(path: Path) -> None:
+    x_axis = np.arange(24, dtype=np.int_)
+
+    base_config_list = IntensityConfigList()
+    country_options = base_config_list.get_country_options()
+
+    # Get the actual carbon intensities for all of the different countries
+    emissions = [get_daily_intensity(country=config.country, day=config.date) for config in country_options]
+
+    # Plot the actual emissions data
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(1, 1, 1)
+
+    for i, emissions in enumerate(emissions):
+        ax.plot(x_axis, list(emissions.get_raw_data()), label=f"{country_options[i].name}", linewidth=1.5)
+
+    ax.set_xlabel("Hour of the day")
+    ax.set_ylabel("Carbon intensity (gCO2eq/kWh)")
+    # TODO: figure out which formatter to use
+    # ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e/kWh"))
+
+    ax.set_title(f"Carbon Intensities")
+    ax.grid(True, which='major', axis="both")
+    ax.legend(loc="upper left")
+
+    fig.savefig(f"{path}/carbon_intensities.png")
 
 def plot_hourly_emissions(emission_store: EncoderEmissions, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
