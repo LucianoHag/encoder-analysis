@@ -49,20 +49,32 @@ class EncoderList(GenericList[EncoderStore]):
 
     @classmethod
     def from_raw_config(cls, raw_config: dict[str, Any], config: ParameterConfig) -> Self:
-        if raw_config["meta"]["fixed_encoders"]:
-            return cls.get_fixed_encoders(config)
 
         encoders: list[dict] = raw_config["encoders"]
-        encoder_cfgs: list[EncoderData] = list(map(lambda x: EncoderData(x["name"], x["bit_rate"], x["power_dec"], x["power_enc"]), encoders))
+        mapped_encoders = list(map(lambda x: EncoderData(x["name"], x["bit_rate"], x["power_dec"], x["power_enc"]), encoders))
+
+        if raw_config["meta"]["fixed_encoders"]:
+            # If we want to append the fixed encoders to the mapped encoders, we can do that here:
+            # encoder_cfgs: list[EncoderData] = cls._fixed_encoder_configs()
+            # encoder_cfgs.extend(mapped_encoders)
+            # If we don't want to append, but instead only have the fixed encoders:
+            return cls.get_fixed_encoders(config)
+        else:
+            encoder_cfgs = mapped_encoders
+
         return cls(encoder_cfgs, config)
 
     @classmethod
     def get_fixed_encoders(cls, config: ParameterConfig) -> Self:
-        encoder_cfgs = [
-            EncoderData("LOW_ENERGY", 80, 0.719, 0.2),
-            EncoderData("HIGH_ENERGY", 32, 24.42, 90_000),
-        ]
+        encoder_cfgs = cls._fixed_encoder_configs()
         return cls(encoder_cfgs, config)
+
+    @classmethod
+    def _fixed_encoder_configs(cls) -> list[EncoderData]:
+        return [
+            EncoderData("High Energy Encoder", 32, 24.42, 90_000),
+            EncoderData("Low Energy Encoder", 80, 0.719, 0.2),
+        ]
 
 
 class EmissionsList(GenericList[EncoderEmissions]):

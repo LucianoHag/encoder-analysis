@@ -114,7 +114,7 @@ class IntensityConfig:
             )
             self.scheduling_mode = SchedulingMode.MANUAL
 
-        manual_dict: dict[str, int] | None = em_cfg.get("temporal_manual")  # type: ignore
+        manual_dict: dict[str, int] | None = em_cfg.get("temporal_manual")
         if manual_dict is None:
             print(
                 "Warning: 'temporal_manual' is not defined in the configuration. Defaulting to default hour for all variable temporal groups."

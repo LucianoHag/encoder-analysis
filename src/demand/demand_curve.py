@@ -80,7 +80,7 @@ class DemandCurve:
         ax.plot(hours, self.request_percentages, marker='o')
         ax.set_title("Demand Curve")
         ax.set_xlabel("Hour of the Day")
-        ax.set_ylabel("Request Percentage")
+        ax.set_ylabel("Request Percentage (%)")
         ax.set_xticks(hours)
         ax.grid()
         fig.savefig(f"{store_dir}/demand_curve.png")
