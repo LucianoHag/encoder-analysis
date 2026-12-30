@@ -300,6 +300,18 @@ def _load_countries() -> dict[str, str]:
     countries = {country["code"]: country["name"] for country in raw_response.get("countries", [])}
     return countries
 
+def get_country_name(country_code: str) -> str:
+    normalized_code = normalize_country_code(country_code)
+    countries = _load_countries()
+    if normalized_code not in countries:
+        raise ValueError(f"Unknown country code '{country_code}'. Supported values: {', '.join(sorted(countries.keys()))}")
+
+    # Limit 'Germany-Luxembourg' to just 'Germany' for simplicity, since the API returns a combined name for this bidding zone.
+    # The full name is too long to show in plots.
+    if normalized_code == "DE":
+        return "Germany"
+
+    return countries.get(normalized_code, "Unknown")
 
 def get_countries(filter: bool, refresh: bool = False) -> list[str]:
     if refresh:

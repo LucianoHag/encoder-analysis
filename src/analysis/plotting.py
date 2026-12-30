@@ -11,11 +11,12 @@ from src.data.enums import EnergyOrigin
 from src.data.encoder_lists import EncoderList, EmissionsList, MeasurementList, get_encoder_value
 from src.data.encoder_store import EncoderData, EncoderStore, Metric, EncoderEmissions
 from src.data.parameter_config import ParameterConfig
+from src.demand.demand_curve import DemandCurve
 from src.intensity.cache import get_daily_intensity
 from src.intensity.config import IntensityConfigList, IntensityMoment, TemporalGroup
 from src.parsing.toml_config import TomlConfig
 from src.analysis.calculate_data import calculate_datapoints, calculate_data_lists, calculate_emission_data_diurnal, calculate_emission_data_geographical, calculate_temporal_reduction_potential
-from src.intensity.fetch import get_countries
+from src.intensity.fetch import get_countries, get_country_name
 
 
 # Wow such a good name, nicely done man!
@@ -93,7 +94,7 @@ def plot_results(x_axis: npt.NDArray[np.float64],
 
     # Set a legend and a title
     ax.legend(loc='upper left')
-    ax.set_title('Energy Consumption vs Number of Requests')
+    # ax.set_title('Energy Consumption vs Number of Requests')
 
     # Save the figure to the file system
     fig.savefig(f"{path}/energy_consumption_plot.png")
@@ -181,7 +182,7 @@ def bar_chart_results(x_axis: npt.NDArray[np.float64], path: Path, encoders: Enc
 
         axl.set_ylabel("Distribution of energy origin (%)")
         axl.legend(loc="lower right")
-        axl.set_title(f"Energy of {encoders[i].name}")
+        # axl.set_title(f"Energy of {encoders[i].name}")
 
 
     fig.tight_layout()
@@ -219,7 +220,7 @@ def plot_time(time_intensity: npt.NDArray[np.float64], request_distr: npt.NDArra
     axl.set_xlabel('Hour of the day')
 
     # Set a title
-    axl.set_title('Time-plot')
+    # axl.set_title('Time-plot')
 
     # Save the figure to the file system
     fig.savefig(f"{path}/time_plot.png")
@@ -271,7 +272,7 @@ def plot_emissions(x_axis: npt.NDArray[np.float64], time_intensity: npt.NDArray[
 
     # Set a legend and a title
     ax.legend(loc='upper left')
-    ax.set_title('Emissions vs Number of Requests')
+    # ax.set_title('Emissions vs Number of Requests')
 
     # Save the figure to the file system
     fig.savefig(f"{path}/emissions_plot.png")
@@ -347,8 +348,8 @@ def plot_inverted(config: ParameterConfig, path: Path, encoders: EncoderList) ->
         ax.legend(loc='upper left')
 
     # Give both graphs a unique title
-    axes[0].set_title('Loglog Inverted graph')
-    axes[1].set_title('Semi-log (x) Inverted graph')
+    # axes[0].set_title('Loglog Inverted graph')
+    # axes[1].set_title('Semi-log (x) Inverted graph')
 
     # Save the figure to the file system
     fig.savefig(f"{path}/inverted_graph.png")
@@ -358,30 +359,33 @@ def plot_basic_emissions(path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
-    country_options = base_config_list.get_country_options()
+    options = base_config_list.get_country_options()
+    # options = base_config_list.get_date_options(False)
 
     # Get the actual carbon intensities for all of the different countries
-    emissions = [get_daily_intensity(country=config.country, day=config.date) for config in country_options]
+    emissions = [get_daily_intensity(country=config.country, day=config.date) for config in options]
 
     # Plot the actual emissions data
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
 
     for i, emissions in enumerate(emissions):
-        ax.plot(x_axis, list(emissions.get_raw_data()), label=f"{country_options[i].name}", linewidth=1.5)
+        ax.plot(x_axis, list(emissions.get_raw_data()), label=f"{options[i].name}", linewidth=1.5)
 
     ax.set_xlabel("Hour of the day")
     ax.set_ylabel("Carbon intensity (gCO2eq/kWh)")
     # TODO: figure out which formatter to use
     # ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e/kWh"))
 
-    ax.set_title(f"Carbon Intensities")
+    # ax.set_title(f"Carbon Intensities on {base_config_list.get_base_value('date')}")
+    # ax.set_title(f"Carbon Intensities in {base_config_list.get_base_value('country')}")
     ax.grid(True, which='major', axis="both")
-    ax.legend(loc="upper left")
+    ax.legend(loc="upper center")
+    # ax.legend(loc="upper left")
 
     fig.savefig(f"{path}/carbon_intensities.png")
 
-def plot_hourly_emissions(emission_store: EncoderEmissions, path: Path) -> None:
+def plot_hourly_emissions(emission_store: EncoderEmissions, path: Path, add_correlation: bool = False) -> None:
     x_axis = np.arange(24, dtype=np.int_)
 
     base_config_list = IntensityConfigList()
@@ -394,15 +398,43 @@ def plot_hourly_emissions(emission_store: EncoderEmissions, path: Path) -> None:
     for i, intensity in enumerate(intensities):
         ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
 
+
+    if add_correlation:
+        direct_emissions = [get_daily_intensity(config.country, config.date) for config in configs]
+        ax2 = ax.twinx()
+
+        for i, direct_emission in enumerate(direct_emissions):
+            ax2.plot(x_axis, list(direct_emission.get_raw_data()), label=f"{configs[i].name} (direct)", linewidth=1.5, linestyle="--")
+
+        ax2.set_ylabel("Carbon intensity (gCO2eq/kWh)")
+        ax2.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e/kWh"))
+        ax2.set_ylim(0, 500)
+
+        for i, intensity in enumerate(intensities):
+            # TODO: what to do with the fact that it's all directly correlated... :/
+            # covariance = np.cov(intensity, list(direct_emissions[i].get_raw_data()))
+            # print(f"Covariance for {configs[i].name}:\n{covariance}")
+            pearson = np.corrcoef(intensity, list(direct_emissions[i].get_raw_data()))
+            print(f"Correlation for {configs[i].name}: {pearson[0, 1]}")
+            demand_curve = DemandCurve()
+            demand_data = demand_curve.request_percentages
+            pearson = np.corrcoef(intensity, demand_data)
+            print(f"Correlation for {configs[i].name} with demand curve: {pearson[0, 1]}")
+            # factors = np.array(intensities) / np.array(list(direct_emissions[i].get_raw_data()))
+            # print(f"Correlation factors for {configs[i].name}: {factors}")
+            # ax.plot(x_axis, intensity, label=f"{configs[i].name}", linewidth=1.5)
+
+
+
     ax.set_xlabel("Hour of the day")
     ax.set_ylabel("Emissions (gCO2eq)")
     ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    ax.set_title(f"Emissions")
+    # ax.set_title(f"Emissions")
     ax.grid(True, which='major', axis="x")
     ax.legend(loc="upper left")
 
-    fig.savefig(f"{path}/hourly_emissions.png")
+    fig.savefig(f"{path}/hourly_emissions{'' if not add_correlation else '_correl'}.png")
 
 def plot_hourly_emissions_countries(emission_store: EncoderEmissions, path: Path) -> None:
     x_axis = np.arange(24, dtype=np.int_)
@@ -421,7 +453,7 @@ def plot_hourly_emissions_countries(emission_store: EncoderEmissions, path: Path
     ax.set_ylabel("Emissions (gCO2eq)")
     ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
-    ax.set_title(f"Emissions")
+    # ax.set_title(f"Emissions")
     ax.grid(True, which='major', axis="x")
     ax.legend(loc="upper left")
 
@@ -434,6 +466,8 @@ def plot_geo_emissions(emission_store: EncoderEmissions, path: Path, relative_em
     configs = config_list.get_hour_options(False)
     intensities = [calculate_emission_data_geographical(x_axis, config, emission_store) for config in configs]
 
+    ticks = [get_country_name(country) for country in get_countries(True)]
+
     if relative_emissions:
         min_intensity = min([min(intensity) for intensity in intensities])
         intensities = [intensity / min_intensity for intensity in intensities]
@@ -441,16 +475,16 @@ def plot_geo_emissions(emission_store: EncoderEmissions, path: Path, relative_em
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
 
-    ax.grouped_bar(intensities, tick_labels=x_axis, labels=[f"{config.name}" for config in configs])
+    ax.grouped_bar(intensities, tick_labels=ticks, labels=[f"{config.name}" for config in configs])
     ax.set_xlabel("Country")
     if relative_emissions:
         ax.set_ylabel("Emissions increase (relative to lowest)")
     else:
         ax.set_ylabel("Emissions (gCO2eq)")
 
-    title = f"{"Relative e" if relative_emissions else "E"}missions over different countries on {config_list.get_base_value('date')}"
+    # title = f"{"Relative e" if relative_emissions else "E"}missions over different countries on {config_list.get_base_value('date')}"
 
-    ax.set_title(title)
+    # ax.set_title(title)
     ax.grid(True, which='major', axis="y")
     ax.legend(loc="upper left")
 
@@ -464,7 +498,7 @@ def plot_reduction_potential(emission_store: EncoderEmissions, path: Path, relat
     configs = base_config_list.get_country_options()
 
     reduction_potential = [calculate_temporal_reduction_potential(config, emission_store, relative) for config in configs]
-    countries = [config.country for config in configs]
+    countries = [get_country_name(config.country) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -479,7 +513,7 @@ def plot_reduction_potential(emission_store: EncoderEmissions, path: Path, relat
 
     date_str = str(base_config_list.get_base_value('date'))
     awake_range = base_config_list.get_base_value('get_awake_hours')()
-    ax.set_title(f"Reduction Potential on {date_str} {awake_range.start:02d}:00h-{awake_range.stop:02d}:00")
+    # ax.set_title(f"Reduction Potential on {date_str} {awake_range.start:02d}:00h-{awake_range.stop:02d}:00")
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/reduction_potential.png")
@@ -528,7 +562,7 @@ def plot_reduction_potential_box(emission_store: EncoderEmissions, path: Path, r
 
     transpose = np.array(mother_list)
 
-    countries = [config.country for config in configs]
+    countries = [get_country_name(config.country) for config in configs]
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
@@ -542,7 +576,7 @@ def plot_reduction_potential_box(emission_store: EncoderEmissions, path: Path, r
     ax.set_ylabel("Reduction potential (%)")
     ax.set_ylim(0, 100)
 
-    ax.set_title(f"Reduction Potential in {date_str}, between {awake_range.start:02d}:00-{awake_range.stop:02d}:00")
+    # ax.set_title(f"Reduction Potential in {date_str}, between {awake_range.start:02d}:00-{awake_range.stop:02d}:00")
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/reduction_potential_box.png")
@@ -590,7 +624,7 @@ def plot_scheduling_comparison(emission_store: EncoderEmissions, path: Path, rel
 
     base_config = configs[-1]
 
-    ax.set_title(f"Scheduling Strategy Emissions Difference on {base_config.date} in {base_config.country}")
+    # ax.set_title(f"Scheduling Strategy Emissions Difference on {base_config.date} in {base_config.country}")
     ax.grid(True, which='major', axis="both")
     ax.legend(loc="upper left")
 
@@ -685,15 +719,15 @@ def plot_scheduling_comparison_box(emission_store: EncoderEmissions, path: Path,
         ax = fig.add_subplot(dims, dims, i+1)
 
         ax.boxplot(data, tick_labels=strategy_names)
-        ax.set_title(f"{country}")
-        ax.set_xlabel("Strategy")
+        ax.set_title(f"{get_country_name(country)}")
+        # ax.set_xlabel("Strategy")
         ax.set_ylabel("Emissions difference (%)")
         ax.grid(True, which='major', axis="y")
 
     base_date = config_list.get_base_value('date')
     date_str = base_date.strftime("%B %Y")
 
-    fig.suptitle(f"Impact of scheduling strategies on emissions, in {date_str}")
+    # fig.suptitle(f"Impact of scheduling strategies on emissions, in {date_str}")
 
     fig.savefig(f"{path}/scheduling_comparison_box.png")
 
@@ -725,7 +759,9 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
         mother_list.append(meas_emissions)
 
 
-    # Now plot the calculated data!
+    # Now plot the calculated data!ñ
+    # TODO: maybe plot the increase in emissions (as a percentage maybe?)
+    # instead of direct emissions?
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(1, 1, 1)
 
@@ -741,7 +777,7 @@ def plot_vmaf_emissions(measurements: MeasurementList, path: Path, moment: Inten
     ax.yaxis.set_major_formatter(mticker.EngFormatter("gCO2e"))
 
     ax.legend(loc="upper left")
-    ax.set_title(f"The impact of VMAF score on emissions, at {date_str}")
+    # ax.set_title(f"The impact of VMAF score on emissions, at {date_str}")
     ax.grid(True, which='major', axis="y")
 
     fig.savefig(f"{path}/VMAF_emissions.png")

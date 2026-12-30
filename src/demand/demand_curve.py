@@ -78,7 +78,7 @@ class DemandCurve:
         fig, ax = plt.subplots(figsize=(10, 6))
         # plt.figure(figsize=(10, 6))
         ax.plot(hours, self.request_percentages, marker='o')
-        ax.set_title("Demand Curve")
+        # ax.set_title("Demand Curve")
         ax.set_xlabel("Hour of the Day")
         ax.set_ylabel("Request Percentage (%)")
         ax.set_xticks(hours)

@@ -1,3 +1,4 @@
+from src.intensity.fetch import get_country_name
 from copy import deepcopy
 from datetime import date
 from enum import IntEnum, StrEnum
@@ -77,7 +78,7 @@ class IntensityConfig:
             )
 
         self.country_filter = em_cfg.get("countries", [])
-        self.country = em_cfg.get(
+        self.country: str = em_cfg.get(
             "country", self.__default_country
         )  # Set to default if not specified
 
@@ -350,7 +351,7 @@ class IntensityConfigList:
         # Then, change the date for every configuration in the list to the accompanying date option
         for config, new_date in result:
             config.date = new_date
-            config.name = f"date_{new_date.isoformat()}"
+            config.name = f"{new_date.isoformat()}"
 
         # Finally, return only the list of configurations
         return [config for config, _ in result]
@@ -375,7 +376,7 @@ class IntensityConfigList:
         # Then, change the country for every configuration in the list to the accompanying country option
         for config, new_country in result:
             config.country = new_country
-            config.name = f"country_{new_country}"
+            config.name = f"{get_country_name(new_country)}"
 
         # Finally, return only the list of configurations
         return [config for config, _ in result]
@@ -404,7 +405,7 @@ class IntensityConfigList:
         # Then, change the real-time hour for every configuration.
         for config, new_hour in result:
             config._bar_temporal_times[TemporalGroup.REAL_TIME] = new_hour
-            config.name = f"hour_{new_hour}"
+            config.name = f"{new_hour:02d}:00"
 
         # Finally, return only the list of configurations
         return [config for config, _ in result]
